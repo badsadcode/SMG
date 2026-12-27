@@ -57,7 +57,7 @@ public partial class Explosions : Node3D
 
     public void Burst(Vector3 at, float size, Vector3 ear, bool quiet = false)
     {
-        var b = bangs[next++ % bangs.Length]; b.At = at; b.Size = size; b.Age = 0; b.Life = 2.6f + size * 0.28f;
+        var b = bangs[next++ % bangs.Length]; b.At = at; b.Size = size; b.Age = 0; b.Life = size < 6 ? 1.1f + size * 0.2f : 2.6f + size * 0.28f;
         float reach = size * 1.5f;
         b.Fire.Position = at + Vector3.Up * reach * 0.5f; b.Fire.Scale = Vector3.One * reach; b.Fire.Visible = true; b.Fire.SetInstanceShaderParameter("seed", GD.Randf() * 20f); b.Fire.SetInstanceShaderParameter("age", 0f);
         b.Wave.Position = at; b.Wave.Visible = true; b.Light.Position = at + Vector3.Up * (0.6f + size * 0.35f); b.Light.OmniRange = size * 6.5f; b.Light.Visible = true;

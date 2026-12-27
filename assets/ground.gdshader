@@ -1,6 +1,7 @@
 shader_type spatial;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bumps : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D blood : hint_default_black, repeat_disable, filter_linear; // red: troopers, green: bugs, blue: Slingers
 varying vec3 world;
 varying vec3 up;
 
@@ -25,6 +26,19 @@ void fragment() {
 	wet *= 1.0 - dug;
 	ALBEDO *= 1.0 - wet * 0.4;
 	ROUGHNESS = mix(mix(0.95, 0.75, fine), 0.28, wet);
+	// blood: the map says how much, about 9 cm to the pixel. The noise tears the edge and turns thin spray into fine droplets.
+	vec2 tear = vec2(texture(noise, p * 0.9).r, texture(noise, p * 0.9 + 0.37).r) - 0.5, tear2 = vec2(texture(noise, p * 3.7).r, texture(noise, p * 3.7 + 0.61).r) - 0.5;
+	vec3 much = texture(blood, (p + tear * 0.7 + tear2 * 0.22 + 180.0) / 360.0).rgb;
+	float grit = texture(noise, p * 2.3).r * 0.5 + texture(noise, p * 7.1).r * 0.5;
+	vec3 spill = smoothstep(0.4, 0.45, much * 1.25 + (grit - 0.5) * 1.5 * smoothstep(0.03, 0.25, much) + 0.06);
+	spill = max(spill, smoothstep(0.02, 0.2, much) * smoothstep(0.6, 0.65, texture(noise, p * 11.0).r));
+	vec3 thick = smoothstep(0.3, 0.85, much + (grit - 0.5) * 0.4);
+	ALBEDO = mix(ALBEDO, mix(vec3(0.17, 0.075, 0.01), vec3(0.045, 0.019, 0.004), thick.g), spill.g * 0.94);
+	ALBEDO = mix(ALBEDO, mix(vec3(0.24, 0.4, 0.03), vec3(0.09, 0.19, 0.012), thick.b), spill.b * 0.94);
+	ALBEDO = mix(ALBEDO, mix(vec3(0.19, 0.006, 0.004), vec3(0.06, 0.002, 0.002), thick.r), spill.r * 0.96);
+	float any = max(spill.r, max(spill.g, spill.b));
+	wet = max(wet, any);
+	ROUGHNESS = mix(ROUGHNESS, mix(0.42, 0.26, max(thick.r, max(thick.g, thick.b))), any);
 	vec3 a = texture(bumps, p * 0.35).xyz, b = texture(bumps, p * 0.05).xyz;
 	NORMAL_MAP = mix(a, b, 0.45);
 	NORMAL_MAP_DEPTH = mix(1.3, 0.5, wet);

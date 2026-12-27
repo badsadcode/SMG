@@ -3,40 +3,12 @@ using Godot;
 
 namespace SMG;
 
-/// <summary>Our two armies. Everything faces +Z and stands on y = 0, in metres, like the Noor Interchange files.</summary>
+/// <summary>The bugs. The troopers come from AvatarLab, see Troops.cs. Everything faces +Z and stands on y = 0, in metres, like the Noor Interchange files.</summary>
 public static class Models
 {
-    static readonly Color Ivory = new(0.78f, 0.74f, 0.64f), Cloth = new(0.16f, 0.17f, 0.2f), Rust = new(0.72f, 0.3f, 0.14f), Steel = new(0.2f, 0.21f, 0.23f), Cyan = new(0.35f, 0.95f, 1f);
     static readonly Color Shell = new(0.07f, 0.27f, 0.29f), ShellPale = new(0.2f, 0.5f, 0.46f), Joint = new(0.2f, 0.13f, 0.2f), Amber = new(1f, 0.58f, 0.14f);
     /// <summary>What Slingers throw. Nothing else is this green, so it reads as danger.</summary>
     public static readonly Color Glob = new(0.72f, 1f, 0.2f);
-
-    public static ArrayMesh Trooper(Material m)
-    {
-        var k = new MeshKit();
-        foreach (int s in new[] { -1, 1 })
-        {
-            k.StepPhase = s > 0 ? 0 : Mathf.Pi; k.Swing = p => Math.Clamp((0.95f - p.Y) / 0.95f, 0, 1);
-            k.Set(Cloth, 0.9f).Limb(new(s * 0.12f, 0.92f, 0), new(s * 0.15f, 0.5f, 0.04f), 0.11f, 0.085f);
-            k.Set(Ivory, 0.45f).Limb(new(s * 0.15f, 0.5f, 0.04f), new(s * 0.16f, 0.14f, -0.02f), 0.105f, 0.115f);
-            k.Set(Cloth, 0.8f).Box(new(s * 0.16f, 0.06f, 0.04f), new(0.17f, 0.12f, 0.32f));
-        }
-        k.Swing = _ => 0;
-        k.Set(Cloth, 0.9f).Ball(new(0, 0.98f, 0), new(0.2f, 0.15f, 0.15f));
-        k.Set(Ivory, 0.42f).Ball(new(0, 1.27f, 0.01f), new(0.25f, 0.27f, 0.19f));
-        k.Set(Rust, 0.5f).Limb(new(-0.2f, 1.3f, -0.29f), new(0.2f, 1.3f, -0.29f), 0.15f, 0.15f, 9); // a drum across the back
-        k.Set(Steel, 0.4f).Limb(new(0.2f, 1.35f, -0.3f), new(0.25f, 1.98f, -0.36f), 0.012f, 0.006f, 4);
-        // bell helmet with one upright slit of light
-        k.Set(Ivory, 0.35f).Ball(new(0, 1.62f, 0.01f), new(0.185f, 0.24f, 0.2f), 12, 6, 0, 0.62f);
-        k.Set(Steel, 0.5f).Ball(new(0, 1.55f, 0.01f), new(0.15f, 0.13f, 0.16f));
-        k.Set(Cyan, 0.3f, 2.6f).Box(new(0, 1.63f, 0.205f), new(0.04f, 0.2f, 0.03f));
-        // both hands on the rifle; +Z is ahead, so the right side is -X
-        k.Set(Cloth, 0.9f).Limb(new(-0.26f, 1.4f, 0), new(-0.3f, 1.17f, 0.1f), 0.08f, 0.065f).Limb(new(-0.3f, 1.17f, 0.1f), new(-0.13f, 1.2f, 0.3f), 0.06f, 0.05f);
-        k.Limb(new(0.26f, 1.4f, 0), new(0.25f, 1.17f, 0.2f), 0.08f, 0.065f).Limb(new(0.25f, 1.17f, 0.2f), new(-0.08f, 1.23f, 0.52f), 0.06f, 0.05f);
-        k.Set(Steel, 0.35f).Box(new(-0.12f, 1.27f, 0.36f), new(0.06f, 0.13f, 0.6f)).Limb(new(-0.12f, 1.28f, 0.6f), new(-0.12f, 1.28f, 0.93f), 0.022f, 0.02f, 6);
-        k.Set(Rust, 0.5f).Box(new(-0.12f, 1.15f, 0.42f), new(0.05f, 0.18f, 0.09f));
-        return k.Build(m);
-    }
 
     /// <summary>Lantern bugs: low, six-legged, with shears in front and a lamp held up behind.</summary>
     public static ArrayMesh Skitter(Material m)

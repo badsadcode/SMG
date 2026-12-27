@@ -15,6 +15,16 @@ public sealed class Unit
     public Vector3 Fling; public float Air;
     public float Yaw, Hp, MaxHp, Radius, Speed, Cooldown, Phase, Moving, Hurt, DeadFor, Think;
     public Order Order;
+    /// <summary>Troopers only: what they do, and which of AvatarLab's soldiers they look like.</summary>
+    public Role Role; public int Look;
+    /// <summary>Number of its squad, -1 for none.</summary>
+    public int Squad = -1;
+    /// <summary>Standing in a trench, or kneeling behind sandbags.</summary>
+    public bool Trenched, Kneel;
+    /// <summary>Seconds since the last shot, time alive, and a number from 0 to 1 that makes this one different from the rest.</summary>
+    public float Fired = 9, Age, Variety, Lob = 5;
+    /// <summary>For whoever draws it: the clip that is showing, and the one before.</summary>
+    public string Clip = ""; public float Row, Was, Blend;
     public Unit? Target;
     /// <summary>Selected: the commander's choice. Possessed: a player is behind its eyes. Roused: a bug that has left its nest.</summary>
     public bool Selected, Possessed, Roused;
@@ -24,6 +34,8 @@ public sealed class Unit
 }
 
 public readonly record struct Shot(Vector3 From, Vector3 To, bool Player);
+/// <summary>Somebody was hit. Way: where it pushed. Last: it killed.</summary>
+public readonly record struct Bleed(Vector3 At, Vector3 Way, float Much, bool Last, Unit Who);
 public readonly record struct Blast(Vector3 At, float Size);
 
 /// <summary>A grenade or a mortar shell on its way.</summary>
@@ -41,9 +53,11 @@ public sealed class Battle
     public readonly List<Shot> Shots = new();
     public readonly List<Unit> Fallen = new();
     public readonly List<Blast> Blasts = new();
+    public readonly List<Bleed> Bleeds = new();
     public readonly List<Shell> Shells = new();
     /// <summary>Where globs came down since the last look.</summary>
     public readonly List<Vector3> Splats = new();
+    public readonly Works Works;
     public float Barrage;
     public int Troopers, Bugs, Nests, Kills, Wave;
     public float Time;
@@ -56,27 +70,28 @@ public sealed class Battle
 
     public Battle(Terrain ground, int seed, int troopers = 160)
     {
-        Ground = ground; rng = new Random(seed);
+        Ground = ground; rng = new Random(seed); Works = new Works(this);
         for (int i = 0; i < grid.Length; i++) grid[i] = new List<Unit>();
         for (int i = 0; i < troopers; i++)
         {
-            // squads of ten, two ranks each
+            // squads of ten, two ranks each: six rifles, a gunner, a marksman, a grenadier and a medic
             int squad = i / 10, n = i % 10, column = squad % 8, row = squad / 8;
-            Add(Kind.Trooper, new Vector3((column - 3.5f) * 14f + (n % 5 - 2) * 2.1f, 0, 88f + row * 12f + n / 5 * 2.6f), Mathf.Pi);
+            Add(Kind.Trooper, new Vector3((column - 3.5f) * 14f + (n % 5 - 2) * 2.1f, 0, 88f + row * 12f + n / 5 * 2.6f), Mathf.Pi, n switch { 2 => Role.Gunner, 5 => Role.Marksman, 7 => Role.Medic, 9 => Role.Grenadier, _ => Role.Rifle });
         }
         foreach (float x in new[] { -80f, 0f, 80f }) Ground.Solid.Add((Add(Kind.Nest, new Vector3(x, 0, -98f + MathF.Abs(x) * 0.12f), 0).Pos, 7f));
         for (int i = 0; i < 170; i++) Hatch();
         Count();
     }
 
-    Unit Add(Kind kind, Vector3 at, float yaw)
+    Unit Add(Kind kind, Vector3 at, float yaw, Role role = Role.Rifle)
     {
         var (hp, radius, speed) = kind switch
         {
-            Kind.Trooper => (100f, 0.45f, 5.2f), Kind.Skitter => (46f, 0.7f, 10.5f), Kind.Brute => (900f, 1.9f, 5.4f), Kind.Slinger => (150f, 0.9f, 6.2f), _ => (9000f, 5f, 0f),
+            Kind.Trooper => (Gear.Of(role).Hp, 0.45f, Gear.Of(role).Speed), Kind.Skitter => (46f, 0.7f, 10.5f), Kind.Brute => (900f, 1.9f, 5.4f), Kind.Slinger => (150f, 0.9f, 6.2f), _ => (9000f, 5f, 0f),
         };
         var u = new Unit { Kind = kind, Pos = Ground.Snap(at), Yaw = yaw, Hp = hp, MaxHp = hp, Radius = radius, Speed = speed * (0.92f + rng.NextSingle() * 0.16f), Phase = rng.NextSingle() * 6f, Think = rng.NextSingle() * 0.3f };
-        u.Goal = u.Pos; Units.Add(u); return u;
+        if (u.Bug && kind != Kind.Nest) u.Hp = u.MaxHp = hp * (1 + Wave * 0.05f); // every wave is a little tougher
+        u.Role = role; u.Variety = rng.NextSingle(); u.Look = role == Role.Rifle ? rng.Next(2) : (int)role + 1; u.Goal = u.Pos; Units.Add(u); return u;
     }
 
     void Hatch()
@@ -97,20 +112,21 @@ public sealed class Battle
         if (!Won && !Lost)
         {
             spawn -= dt;
-            if (spawn <= 0 && Bugs < MaxBugs) { spawn = 0.5f / Math.Max(1, Nests); Hatch(); }
+            if (spawn <= 0 && Bugs < MaxBugs) { spawn = MathF.Max(0.16f, 0.42f - Wave * 0.012f) / Math.Max(1, Nests); Hatch(); }
             wave -= dt;
             if (wave <= 0) { wave = WaveEvery; Wave++; foreach (var u in Units) if (u.Bug) u.Roused = true; }
         }
         for (int i = 0; i < Units.Count; i++)
         {
             var u = Units[i];
-            if (!u.Alive) { u.DeadFor += dt; Tumble(u, dt); if (u.Kind != Kind.Nest) u.Pos = Ground.Snap(u.Pos); continue; }
-            u.Cooldown -= dt; u.Hurt = MathF.Max(0, u.Hurt - dt * 4f); u.Think -= dt;
+            if (!u.Alive) { u.DeadFor += dt; u.Hurt = MathF.Max(0, u.Hurt - dt * 4f); Tumble(u, dt); if (u.Kind != Kind.Nest) u.Pos = Ground.Snap(u.Pos); continue; }
+            u.Cooldown -= dt; u.Hurt = MathF.Max(0, u.Hurt - dt * 4f); u.Think -= dt; u.Fired += dt; u.Age += dt; u.Lob -= dt;
+            if (u.Kind == Kind.Trooper && u.Role == Role.Medic) Heal(u, dt);
             if (u.Kind == Kind.Nest) continue;
             Vector3 want = u.Possessed ? Vector3.Zero : u.Bug ? ThinkBug(u) : ThinkTrooper(u);
             Move(u, want, dt); Tumble(u, dt);
         }
-        Fly(dt);
+        Works.Step(dt); Fly(dt); Crush(); Land(dt);
         if (Ground.Fresh.Count > 0) foreach (var u in Units) if (u.Kind != Kind.Nest) u.Pos = Ground.Snap(u.Pos); // a crater just opened: nobody hovers
         Units.RemoveAll(u => u.DeadFor > 40f);
         Count();
@@ -124,21 +140,23 @@ public sealed class Battle
 
     Vector3 ThinkTrooper(Unit u)
     {
+        var gear = Gear.Of(u.Role);
         if (u.Target is { Alive: false }) { if (u.Order == Order.Attack) { u.Order = Order.Hold; u.Goal = u.Pos; } u.Target = null; }
-        if (u.Think <= 0 && u.Order != Order.Attack) { u.Think = 0.3f; u.Target = Nearest(u, RifleRange, true); }
-        bool inRange = u.Target != null && Flat(u.Target.Pos - u.Pos).Length() < RifleRange + u.Target.Radius && (u.Order != Order.Attack || Sees(u, u.Target));
+        if (u.Think <= 0 && u.Order != Order.Attack) { u.Think = 0.3f; u.Target = Nearest(u.Pos, Eye(u), gear.Range, true); }
+        bool inRange = u.Target != null && Flat(u.Target.Pos - u.Pos).Length() < gear.Range + u.Target.Radius && (u.Order != Order.Attack || Sees(u, u.Target));
         if (u.Order == Order.Attack && u.Target != null && !inRange) return Flat(u.Target.Pos - u.Pos).Normalized() * u.Speed;
         if (inRange && u.Order != Order.Run)
         {
             Face(u, u.Target!.Pos - u.Pos, 0.2f);
             if (u.Cooldown <= 0)
             {
-                u.Cooldown = 0.3f + rng.NextSingle() * 0.14f;
+                u.Cooldown = gear.Every * (0.82f + rng.NextSingle() * 0.36f); u.Fired = 0;
                 float far = u.Pos.DistanceTo(u.Target.Pos);
-                bool hit = rng.NextSingle() < 0.85f - far * 0.011f || u.Target.Kind != Kind.Skitter;
+                bool hit = rng.NextSingle() < gear.Aim - far * 0.011f || u.Target.Kind != Kind.Skitter;
                 Vector3 aim = u.Target.Middle + (hit ? Vector3.Zero : new Vector3(rng.NextSingle() - 0.5f, rng.NextSingle() - 0.3f, rng.NextSingle() - 0.5f) * 2.5f);
                 Shots.Add(new Shot(Muzzle(u), aim, false));
-                if (hit) Hurt(u.Target, 6f);
+                if (hit) Hurt(u.Target, gear.Damage, aim - u.Pos);
+                if (u.Role == Role.Grenadier && u.Lob <= 0 && far is > 9f and < 26f) { u.Lob = 1; if (Company(u.Target.Pos, 4.5f) >= 4) { u.Lob = 8f + rng.NextSingle() * 3f; Lob(u, u.Target.Pos); } }
             }
             return Vector3.Zero;
         }
@@ -153,7 +171,7 @@ public sealed class Battle
         if (u.Think <= 0)
         {
             u.Think = 0.5f + rng.NextSingle() * 0.3f;
-            u.Target = Nearest(u, 40f, false);
+            u.Target = Nearest(u.Pos, Eye(u), 40f, false);
             if (u.Target != null) u.Roused = true;
             else if (u.Roused) u.Target = NearestTrooperAnywhere(u.Pos);
             else if (rng.Next(6) == 0) u.Goal = u.Pos + new Vector3(rng.NextSingle() - 0.5f, 0, rng.NextSingle() - 0.5f) * 9f;
@@ -165,12 +183,17 @@ public sealed class Battle
         }
         Vector3 to = Flat(t.Pos - u.Pos);
         if (u.Kind == Kind.Slinger) return Sling(u, t, to);
+        if (Works.Blocking(u, to) is { } wall)
+        {
+            Face(u, wall.Pos - u.Pos, 0.2f); if (u.Cooldown <= 0) { u.Cooldown = u.Kind == Kind.Brute ? 1.3f : 0.85f; Works.Hurt(wall, u.Kind == Kind.Brute ? 60f : 11f); }
+            return Vector3.Zero;
+        }
         if (to.Length() > u.Radius + t.Radius + 0.55f) return to.Normalized() * u.Speed;
         Face(u, to, 0.3f);
         if (u.Cooldown <= 0)
         {
             u.Cooldown = u.Kind == Kind.Brute ? 1.3f : 0.85f;
-            Hurt(t, (u.Kind == Kind.Brute ? 45f : 13f) * (t.Possessed ? 0.45f : 1f)); // whoever plays gets time to react
+            Hurt(t, (u.Kind == Kind.Brute ? 48f : 15f) * (t.Possessed ? 0.45f : 1f), to); // whoever plays gets time to react
         }
         return Vector3.Zero;
     }
@@ -191,7 +214,25 @@ public sealed class Battle
     void Splash(Shell s)
     {
         Splats.Add(s.Pos);
-        foreach (var u in Units) if (!u.Bug && u.Alive && u.Pos.DistanceTo(s.Pos) is var d && d < s.Size) Hurt(u, s.Damage * (1 - d / s.Size * 0.6f) * (u.Possessed ? 0.6f : 1f));
+        foreach (var u in Units) if (!u.Bug && u.Alive && u.Pos.DistanceTo(s.Pos) is var d && d < s.Size) Hurt(u, s.Damage * (1 - d / s.Size * 0.6f) * (u.Possessed ? 0.6f : 1f), u.Pos - s.Pos);
+    }
+
+    /// <summary>A medic mends whoever near is worst off.</summary>
+    void Heal(Unit medic, float dt)
+    {
+        Unit? worst = null; float share = 0.95f; int ci = Axis(medic.Pos.X), cj = Axis(medic.Pos.Z);
+        for (int j = Math.Max(0, cj - 1); j <= Math.Min(Cells - 1, cj + 1); j++) for (int i = Math.Max(0, ci - 1); i <= Math.Min(Cells - 1, ci + 1); i++)
+            foreach (var o in grid[j * Cells + i]) if (o.Kind == Kind.Trooper && o.Hp / o.MaxHp < share && o.Pos.DistanceSquaredTo(medic.Pos) < 80f) { share = o.Hp / o.MaxHp; worst = o; }
+        if (worst != null) worst.Hp = MathF.Min(worst.MaxHp, worst.Hp + 6f * dt);
+    }
+
+    int Company(Vector3 at, float reach) { int n = 0; foreach (var o in grid[CellOf(at)]) if (o.Bug && o.Pos.DistanceTo(at) < reach) n++; return n; }
+
+    /// <summary>Throws so that it lands there and goes off.</summary>
+    void Lob(Unit u, Vector3 at)
+    {
+        Vector3 from = u.Pos + Vector3.Up * 1.7f, way = at - from; float time = 0.55f + way.Length() / 26f;
+        Shells.Add(new Shell { Pos = from, Speed = way / time + Vector3.Up * 7f * time, Fuse = time + 0.05f, Size = 5f, Damage = 75f, Bounces = true });
     }
 
     public void Move(Unit u, Vector3 want, float dt)
@@ -209,10 +250,11 @@ public sealed class Battle
                     float share = o.Kind == Kind.Nest ? 1f : o.Radius / room;
                     push += (d > 0.01f ? off / d : new Vector3(MathF.Sin(u.Phase), 0, MathF.Cos(u.Phase))) * (room - d) * share;
                 }
-        foreach (var k in Ground.Rocks)
+        foreach (var k in Ground.Near(u.Pos))
         {
+            if (k.Field && !u.Bug) continue;
             Vector3 off = Flat(u.Pos - k.Pos);
-            float room = u.Radius + k.Radius * 0.9f, d = off.Length();
+            float room = u.Radius + k.Radius, d = off.Length();
             if (d >= room || d < 0.01f) continue;
             push += off / d * (room - d) * 2f;
             want += new Vector3(-off.Z, 0, off.X) / d * want.Length() * 0.7f; // slide round it, not into it
@@ -226,13 +268,14 @@ public sealed class Battle
         if (speed > 0.1f && !u.Possessed) Face(u, want, 0.18f);
     }
 
-    public void Hurt(Unit u, float amount)
+    public void Hurt(Unit u, float amount, Vector3 way = default)
     {
         if (!u.Alive) return;
-        u.Hp -= amount; u.Hurt = 1f;
+        if (u.Trenched || u.Kneel) amount *= 0.5f;
+        u.Hp -= amount; u.Hurt = 1f; Bleeds.Add(new Bleed(u.Middle, way, MathF.Min(1, amount / 30f), u.Hp <= 0, u));
         if (u.Alive) return;
         u.Hp = 0; u.Selected = false; Fallen.Add(u);
-        if (u.Bug) Kills++;
+        if (u.Bug) { Kills++; Works.Earn(u.Kind); }
         if (u.Kind == Kind.Brute) Explode(u.Middle, 5f, 60f); // the lamps are full of something nasty
         if (u.Kind == Kind.Nest) for (int i = 0; i < 5; i++) Shells.Add(new Shell { Pos = u.Pos + new Vector3(rng.NextSingle() - 0.5f, 0.3f, rng.NextSingle() - 0.5f) * (i == 0 ? 0 : 9), Wait = i * 0.28f, Size = i == 0 ? 14 : 8, Damage = 120 });
     }
@@ -240,13 +283,32 @@ public sealed class Battle
     /// <summary>Hurts and throws everyone near. Our own suits soak up most of it.</summary>
     public void Explode(Vector3 at, float size, float damage)
     {
-        Blasts.Add(new Blast(at, size)); Ground.Dig(at, size * 0.42f, size * 0.17f);
+        Blasts.Add(new Blast(at, size)); Ground.Dig(at, size * 0.42f, size * 0.17f); Ground.Ruins.Collapse.Blast(at, size, damage); Crush();
+        foreach (var s in Works.Sites) if (s.Done && s.Pos.DistanceTo(at) < size) Works.Hurt(s, damage * 0.25f);
         foreach (var u in Units.ToArray())
         {
             Vector3 off = Flat(u.Pos - at); float d = off.Length() - u.Radius * 0.5f; if (d > size || u.DeadFor > 3f) continue;
             float near = 1 - Math.Max(0, d) / size;
             if (u.Kind != Kind.Nest && u.Kind != Kind.Brute) { u.Fling += (off.LengthSquared() > 0.01f ? off.Normalized() : Vector3.Right) * near * (u.Possessed ? 4f : 13f) + Vector3.Up * near * (u.Possessed ? 0 : 9f); }
-            Hurt(u, damage * MathF.Sqrt(near) * (u.Bug ? 1f : 0.3f));
+            Hurt(u, damage * MathF.Sqrt(near) * (u.Bug ? 1f : 0.3f), off);
+        }
+    }
+
+    readonly List<(Vector3 At, float Reach, float In, float Damage)> falling = new(); int fallen;
+
+    /// <summary>Notes where big stones are about to land.</summary>
+    void Crush()
+    {
+        var falls = Ground.Ruins.Collapse.Falls; if (falls.Count < fallen) fallen = 0;
+        for (; fallen < falls.Count; fallen++) if (Ground.Ruins.Slabs[falls[fallen].Slab] is { Lit: false } s && s.At.Y - Ground.Height(s.At.X, s.At.Z) is var high && high > 1.5f) falling.Add((s.At, s.Size.Length() * 0.4f + 0.4f, MathF.Sqrt(high / 4.9f), MathF.Min(160, 20 * s.Size.X * s.Size.Y * s.Size.Z)));
+    }
+
+    void Land(float dt)
+    {
+        for (int i = falling.Count - 1; i >= 0; i--)
+        {
+            var f = falling[i]; f.In -= dt; falling[i] = f; if (f.In > 0) continue;
+            falling.RemoveAt(i); foreach (var u in Units) if (u.Alive && u.Kind != Kind.Nest && Flat(u.Pos - f.At).Length() < f.Reach) Hurt(u, f.Damage * (u.Bug ? 1 : 0.4f), Flat(u.Pos - f.At));
         }
     }
 
@@ -266,6 +328,7 @@ public sealed class Battle
             var s = Shells[i]; if ((s.Wait -= dt) > 0) continue;
             s.Fuse -= dt; s.Speed += Vector3.Down * 14f * dt; s.Pos += s.Speed * dt; float floor = Ground.Height(s.Pos.X, s.Pos.Z) + 0.08f; bool down = s.Pos.Y <= floor;
             if (down && s.Bounces) { s.Pos.Y = floor; s.Speed = new Vector3(s.Speed.X * 0.55f, MathF.Abs(s.Speed.Y) * 0.35f, s.Speed.Z * 0.55f); }
+            if (s.Glob && Works.Shield(s.Pos) is { } field) { Works.Hurt(field, 60); Splats.Add(s.Pos); Shells.RemoveAt(i); continue; }
             if (s.Bounces ? s.Fuse > 0 : !down) continue;
             Shells.RemoveAt(i); if (s.Glob) { Splash(s); continue; }
             Explode(Ground.Snap(s.Pos), s.Size, s.Damage);
@@ -300,22 +363,24 @@ public sealed class Battle
         return best;
     }
 
-    Unit? Nearest(Unit u, float range, bool bugs)
+    static Vector3 Eye(Unit u) => u.Middle + Vector3.Up * 0.35f;
+
+    public Unit? Nearest(Vector3 at, Vector3 eye, float range, bool bugs)
     {
         Unit? best = null; float near = range;
-        int reach = (int)MathF.Ceiling(range / CellSize), ci = Axis(u.Pos.X), cj = Axis(u.Pos.Z);
+        int reach = (int)MathF.Ceiling(range / CellSize), ci = Axis(at.X), cj = Axis(at.Z);
         for (int j = Math.Max(0, cj - reach); j <= Math.Min(Cells - 1, cj + reach); j++)
             for (int i = Math.Max(0, ci - reach); i <= Math.Min(Cells - 1, ci + reach); i++)
                 foreach (var o in grid[j * Cells + i])
                 {
                     if (o.Bug != bugs || !o.Alive) continue;
-                    float d = u.Pos.DistanceTo(o.Pos) - (o.Kind == Kind.Nest ? o.Radius : 0);
-                    if (d < near && (!bugs || Sees(u, o))) { near = d; best = o; }
+                    float d = at.DistanceTo(o.Pos) - (o.Kind == Kind.Nest ? o.Radius : 0);
+                    if (d < near && (!bugs || Ground.Clear(eye, o.Middle))) { near = d; best = o; }
                 }
         return best;
     }
 
-    bool Sees(Unit u, Unit o) => Ground.Clear(u.Middle + Vector3.Up * 0.35f, o.Middle);
+    bool Sees(Unit u, Unit o) => Ground.Clear(Eye(u), o.Middle);
 
     Unit? NearestTrooperAnywhere(Vector3 p)
     {
@@ -342,7 +407,7 @@ public sealed class Battle
         }
     }
 
-    public static Vector3 Muzzle(Unit u) => u.Pos + new Basis(Vector3.Up, u.Yaw) * new Vector3(-0.12f, 1.28f, 0.95f);
+    public static Vector3 Muzzle(Unit u) => u.Pos + new Basis(Vector3.Up, u.Yaw) * new Vector3(-0.12f, u.Kneel ? 0.95f : 1.28f, 0.95f);
     public static Vector3 Flat(Vector3 v) => new(v.X, 0, v.Z);
     static void Face(Unit u, Vector3 to, float ease) => u.Yaw = Mathf.LerpAngle(u.Yaw, MathF.Atan2(to.X, to.Z), ease);
     static int Axis(float v) => Math.Clamp((int)((v + Cells * CellSize / 2) / CellSize), 0, Cells - 1);

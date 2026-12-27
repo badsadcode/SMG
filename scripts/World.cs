@@ -11,7 +11,7 @@ public partial class World : Node3D
     /// <summary>The way from the ground to the sun.</summary>
     public static readonly Vector3 ToSun = Basis.FromEuler(SunTurn * Mathf.Pi / 180f).Z;
     const int Patch = 30, Across = (Terrain.Size - 1) / Patch;
-    readonly Terrain land = null!; readonly ShaderMaterial ground = null!; readonly Plants plants = null!;
+    readonly Terrain land = null!; readonly ShaderMaterial ground = null!; readonly Plants plants = null!; public readonly RuinView Ruins = null!;
     readonly MeshInstance3D[] patches = new MeshInstance3D[Across * Across]; readonly HashSet<int> stale = new(); static readonly int[] weave = Weave();
 
     public World() { }
@@ -24,14 +24,8 @@ public partial class World : Node3D
         for (int k = 0; k < patches.Length; k++) AddChild(patches[k] = new MeshInstance3D { Mesh = Draw(k) });
         AddChild(plants = new Plants(t, 21));
 
-        var stone = new StandardMaterial3D { AlbedoColor = new Color(0.32f, 0.31f, 0.33f), AlbedoTexture = noise, NormalEnabled = true, NormalTexture = bumps, NormalScale = 1.4f, Roughness = 0.82f, Uv1Triplanar = true, Uv1Scale = Vector3.One * 0.5f };
-        for (int kind = 0; kind < 4; kind++)
-        {
-            var some = t.Rocks.FindAll(r => (int)(r.Turn * 100) % 4 == kind);
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Boulder(kind, stone), InstanceCount = some.Count };
-            for (int i = 0; i < some.Count; i++) mm.SetInstanceTransform(i, new Transform3D(new Basis(Vector3.Up, some[i].Turn).Scaled(Vector3.One * some[i].Radius), some[i].Pos));
-            AddChild(new MultiMeshInstance3D { Multimesh = mm });
-        }
+        foreach (var r in t.Rocks) { var rock = GD.Load<PackedScene>($"res://assets/rocks/{r.Model}.glb").Instantiate<Node3D>(); rock.Transform = new Transform3D(new Basis(Vector3.Up, r.Turn).Scaled(Vector3.One * r.Scale), r.Pos); AddChild(rock); }
+        AddChild(Ruins = new RuinView(t, noise, bumps));
 
         AddChild(new DirectionalLight3D
         {
@@ -57,9 +51,12 @@ public partial class World : Node3D
             AddChild(new FogVolume { Position = t.Snap(new Vector3((i - 2) * 55f, 0, -30f + i % 2 * 50f)), Size = new Vector3(80, 9, 60), Material = new FogMaterial { Density = 0.035f, Albedo = new Color(0.75f, 0.72f, 0.8f), HeightFalloff = 0.4f, EdgeFade = 0.6f } });
     }
 
+    public void Bleed(Texture2D map) => ground.SetShaderParameter("blood", map);
+
     /// <summary>Redraws only the patches a crater touched, and clears its plants.</summary>
-    public void Tick()
+    public void Tick(float dt)
     {
+        Ruins.Tick(dt);
         foreach (var (at, reach) in land.Fresh)
         {
             plants.Clear(at, reach * 0.95f);
@@ -93,15 +90,5 @@ public partial class World : Node3D
         const int n = Patch + 1; var idx = new int[Patch * Patch * 6]; int q = 0;
         for (int j = 0; j < Patch; j++) for (int i = 0; i < Patch; i++) { int a = j * n + i; foreach (int v in new[] { a, a + 1, a + n, a + 1, a + n + 1, a + n }) idx[q++] = v; }
         return idx;
-    }
-
-    static ArrayMesh Boulder(int seed, Material m)
-    {
-        var lumps = new FastNoiseLite { Seed = seed * 7 + 1, Frequency = 0.9f, FractalOctaves = 3, NoiseType = FastNoiseLite.NoiseTypeEnum.Cellular };
-        var st = new SurfaceTool(); st.CreateFrom(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 28, Rings = 16 }, 0);
-        var data = new MeshDataTool(); data.CreateFromSurface(st.Commit(), 0);
-        for (int i = 0; i < data.GetVertexCount(); i++) { Vector3 v = data.GetVertex(i); v *= 1f + lumps.GetNoise3Dv(v) * 0.38f; v.Y *= 0.8f; data.SetVertex(i, v); }
-        var raw = new ArrayMesh(); data.CommitToSurface(raw);
-        st = new SurfaceTool(); st.CreateFrom(raw, 0); st.GenerateNormals(); st.GenerateTangents(); var mesh = st.Commit(); mesh.SurfaceSetMaterial(0, m); return mesh;
     }
 }
