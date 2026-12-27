@@ -13,9 +13,9 @@ public sealed class Squads
         /// <summary>How many it had when it was formed, how many live, and their health together, 0..1.</summary>
         public int Formed, Left; public float Health = 1;
         /// <summary>Seconds since somebody was hurt, since somebody died, and since somebody fired.</summary>
-        public float Hurt = 99, Death = 99, Shot = 99; public bool Moving, Picked; public Vector3 Middle;
-        public string Doing => Left == 0 ? "Wiped out" : Death < 5 ? "Losing troopers" : Hurt < 3 ? "Under attack" : Shot < 2 ? "Fighting" : Moving ? "Moving" : "Holding";
-        public bool Alarm => Left > 0 && (Death < 5 || Hurt < 3);
+        public float Hurt = 99, Death = 99, Shot = 99; public bool Moving, Picked; public int Panic, Backing; public Vector3 Middle;
+        public string Doing => Left == 0 ? "Wiped out" : Panic > Left * 0.4f ? "Panicking" : Death < 5 ? "Losing troopers" : Backing > Left * 0.3f ? "Falling back" : Hurt < 3 ? "Under attack" : Shot < 2 ? "Fighting" : Moving ? "Moving" : "Holding";
+        public bool Alarm => Left > 0 && (Panic > Left * 0.4f || Death < 5 || Hurt < 3);
     }
     public readonly Squad[] All = Enumerable.Range(0, 10).Select(_ => new Squad()).ToArray();
     readonly Battle battle; float look;
@@ -42,9 +42,11 @@ public sealed class Squads
     void Count(float passed)
     {
         Span<int> left = stackalloc int[10]; Span<float> sum = stackalloc float[10], full = stackalloc float[10], going = stackalloc float[10]; Span<int> picked = stackalloc int[10]; left.Clear(); sum.Clear(); full.Clear(); going.Clear(); picked.Clear(); var middle = new Vector3[10];
+        foreach (var s in All) s.Panic = s.Backing = 0;
         foreach (var u in battle.Units)
         {
             if (u.Bug || !u.Alive || u.Squad < 0) continue;
+            if (u.Panic) All[u.Squad].Panic++; if (u.Backing) All[u.Squad].Backing++;
             int k = u.Squad; left[k]++; sum[k] += u.Hp; full[k] += u.MaxHp; going[k] += u.Moving; middle[k] += u.Pos; if (u.Selected) picked[k]++; if (u.Fired < 0.4f) All[k].Shot = 0; if (u.Hurt > 0.2f) All[k].Hurt = 0;
         }
         for (int k = 0; k < 10; k++)

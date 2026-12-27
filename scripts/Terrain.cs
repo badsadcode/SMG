@@ -26,6 +26,8 @@ public sealed class Terrain
     public readonly Ruins Ruins;
     /// <summary>Everything that blocks the way, and the same sorted into squares of 8 m, each stone in every square it can be touched from.</summary>
     public readonly List<Stone> Stones = new();
+    /// <summary>Goes up whenever a stone comes or goes.</summary>
+    public int Changes;
     const float Square = 8f, Reach = 2.6f; const int Squares = (int)(Half * 2 / Square) + 1; readonly List<Stone>[] near = new List<Stone>[Squares * Squares];
     /// <summary>How high something here blocks the view.</summary>
     readonly float[] wall = new float[Size * Size];
@@ -104,13 +106,13 @@ public sealed class Terrain
 
     public void Add(Stone s)
     {
-        Stones.Add(s); foreach (var list in Around(s)) list.Add(s);
+        Changes++; Stones.Add(s); foreach (var list in Around(s)) list.Add(s);
         if (s.Low) return;
         for (int j = (int)MathF.Ceiling(s.Pos.Z - s.Radius + Half); j <= s.Pos.Z + s.Radius + Half; j++) for (int i = (int)MathF.Ceiling(s.Pos.X - s.Radius + Half); i <= s.Pos.X + s.Radius + Half; i++)
             if (i >= 0 && j >= 0 && i < Size && j < Size && new Vector2(i - Half - s.Pos.X, j - Half - s.Pos.Z).Length() <= s.Radius) wall[j * Size + i] = MathF.Max(wall[j * Size + i], s.Top);
     }
     /// <summary>For things that were built and got destroyed. Only Low ones: the view past the others is worked out once.</summary>
-    public void Remove(Stone s) { Stones.Remove(s); foreach (var list in Around(s)) list.Remove(s); }
+    public void Remove(Stone s) { Changes++; Stones.Remove(s); foreach (var list in Around(s)) list.Remove(s); }
     /// <summary>A slab of the ruins is gone: the way and the view are free, and craters may open where it stood.</summary>
     public void Raze(int slab)
     {

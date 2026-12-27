@@ -17,7 +17,7 @@ public partial class BattleView : Node3D
     readonly AudioStreamPlayer3D[] guns = new AudioStreamPlayer3D[14];
     readonly AudioStream[] whistles = Sfx.Load("whistle"); readonly AudioStreamPlayer3D[] whistlers = new AudioStreamPlayer3D[4]; int falls;
     MultiMesh globs = null!; readonly GpuParticles3D[] splashes = new GpuParticles3D[12]; readonly AudioStreamPlayer3D[] voices = new AudioStreamPlayer3D[10];
-    AudioStream[] shots = null!; readonly AudioStream[] screeches = Sfx.Load("screech"), deaths = Sfx.Load("death"); int nextSplash, nextVoice; float screechIn = 2f, deathGap;
+    AudioStream[] shots = null!; readonly AudioStream[] screeches = Sfx.Load("screech"), deaths = Sfx.Load("death"), screams = Sfx.Load("scream"); int nextSplash, nextVoice; float screechIn = 2f, deathGap, screamGap;
     MultiMesh shells = null!; Explosions bangs = null!;
     /// <summary>A player is in a trooper: no rings on the ground.</summary>
     public bool Inside;
@@ -117,7 +117,7 @@ public partial class BattleView : Node3D
         }
         shells.VisibleInstanceCount = falling; globs.VisibleInstanceCount = lobbed;
         foreach (var at in battle.Splats) { var p = splashes[nextSplash++ % splashes.Length]; p.Position = at + Vector3.Up * 0.1f; p.Restart(); }
-        battle.Splats.Clear(); deathGap -= dt;
+        battle.Splats.Clear(); deathGap -= dt; screamGap -= dt;
         if ((screechIn -= dt) <= 0)
         {
             screechIn = 0.7f + GD.Randf() * 1.6f; Unit? loud = null; float close = 70f;
@@ -136,7 +136,7 @@ public partial class BattleView : Node3D
         }
         battle.Shots.Clear();
         foreach (var f in flashes) f.LightEnergy = Mathf.MoveToward(f.LightEnergy, 0, dt * 60f);
-        foreach (var u in battle.Fallen) { if (!u.Bug) continue; if (deathGap <= 0) { deathGap = 0.09f; Voice(Sfx.Any(deaths), u.Middle, u.Kind == Kind.Brute ? 0.6f : 1f, -7f); } }
+        foreach (var u in battle.Fallen) { if (!u.Bug) { if (screamGap <= 0) { screamGap = 0.35f; Voice(Sfx.Any(screams), u.Middle, 0.92f + u.Variety * 0.18f, -6f); } continue; } if (deathGap <= 0) { deathGap = 0.09f; Voice(Sfx.Any(deaths), u.Middle, u.Kind == Kind.Brute ? 0.6f : 1f, -7f); } }
         battle.Fallen.Clear();
 
         int live = 0;

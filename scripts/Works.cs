@@ -21,7 +21,7 @@ public sealed record Plan(string Name, string What, int Cost, float Long, float 
 
 public sealed class Site
 {
-    public Work Kind; public Vector3 Pos; public float Yaw, Hp, Built, Hurt, Quiet, Cooldown, Think, Aim, Tilt, Fired = 9; public Unit? Target; public readonly List<Stone> Stones = new();
+    public Work Kind; public Vector3 Pos; public float Yaw, Hp, Built, Hurt, Quiet, Cooldown, Think, Aim, Tilt, Fired = 9; public Unit? Target; public readonly List<Stone> Stones = new(); public readonly List<Cover> Covers = new();
     public Plan Plan => Plan.Of(Kind);
     public bool Done => Built >= 1; public bool Alive => Hp > 0;
     public Basis Turn => new(Vector3.Up, Yaw);
@@ -95,13 +95,24 @@ public sealed class Works
         void Post(float x, float r, float tall, bool field = false) { Vector3 p = Ground.Snap(s.Pos + s.Turn.X * x); var k = new Stone(p, r, p.Y + tall, true, s, field); s.Stones.Add(k); Ground.Add(k); }
         switch (s.Kind)
         {
-            case Work.Trench: Ground.Trench(s.Pos, s.Yaw, s.Plan.Long); break;
-            case Work.Sandbags: for (float x = -1.35f; x <= 1.36f; x += 0.45f) Post(x, 0.42f, 0.9f); break;
+            case Work.Trench: Ground.Trench(s.Pos, s.Yaw, s.Plan.Long); foreach (float x in new[] { -1.8f, -0.6f, 0.6f, 1.8f }) s.Covers.Add(new Cover { Site = s, Spot = s.Pos + s.Turn.X * x }); break;
+            case Work.Sandbags: for (float x = -1.35f; x <= 1.36f; x += 0.45f) Post(x, 0.42f, 0.9f); foreach (float x in new[] { -1.05f, 0f, 1.05f }) s.Covers.Add(new Cover { Site = s, Spot = s.Pos + s.Turn.X * x - s.Turn.Z * 1.15f }); break;
             case Work.Barrier: for (float x = -2.8f; x <= 2.81f; x += 0.56f) Post(x, 0.42f, 2.6f, true); break;
             case Work.Turret: Post(0, 0.62f, 1.6f); break;
         }
     }
-    void Raze(Site s) { foreach (var k in s.Stones) Ground.Remove(k); s.Stones.Clear(); }
+    /// <summary>Whoever guards a place near free cover goes there.</summary>
+    public void TakeCover()
+    {
+        foreach (var s in Sites) foreach (var c in s.Covers)
+        {
+            if (c.Who is { Alive: true } w && w.Cover == c) continue;
+            Unit? best = null; float near = 10; foreach (var u in battle.Units) if (!u.Bug && u.Alive && u.Order == Order.Guard && u.Cover == null && !u.Possessed && !u.Panic && u.Role != Role.Medic && Battle.Flat(u.Post - c.Spot).Length() is var d && d < near) { near = d; best = u; }
+            c.Who = best; if (best != null) best.Cover = c;
+        }
+    }
+
+    void Raze(Site s) { foreach (var c in s.Covers) c.Who?.Leave(); s.Covers.Clear(); foreach (var k in s.Stones) Ground.Remove(k); s.Stones.Clear(); }
 
     public void Hurt(Site s, float amount) { if (!s.Alive || s.Kind == Work.Trench) return; s.Hp -= amount; s.Hurt = 1; s.Quiet = 0; }
 

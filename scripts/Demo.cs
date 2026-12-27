@@ -18,6 +18,8 @@ public sealed class Demo
     readonly bool hands = OS.GetCmdlineUserArgs().Contains("--hands"); int shots; bool skip;
     /// <summary>`-- --demo --controls`: checks building, roles and mortars with real clicks and keys.</summary>
     readonly bool controls = OS.GetCmdlineUserArgs().Contains("--controls");
+    /// <summary>`-- --demo --minds`: what troopers do by themselves.</summary>
+    Unit? jumper; int vaults; readonly bool minds = OS.GetCmdlineUserArgs().Contains("--minds");
     readonly bool tour = OS.GetCmdlineUserArgs().Contains("--tour"); int place = -1;
 
     public void Tick(float dt)
@@ -38,9 +40,25 @@ public sealed class Demo
                 At(8.1f, () => { Say($"3 selects squad 3 ({game.Picked.Count})", game.Picked.Count > 15 && game.Picked.All(u => u.Squad == 3)); game.Select(game.Picked.Take(7).ToList(), false); foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = Godot.Key.Key9, PhysicalKeycode = Godot.Key.Key9, Pressed = down, CtrlPressed = true }); });
                 At(8.4f, () => { var q = game.Squads.All; Say($"Ctrl+9 forms a squad of 7, and squad 3 keeps the rest ({q[9].Left}, {q[3].Left}/{q[3].Formed})", q[9].Left == 7 && q[9].Formed == 7 && q[3].Formed == 13); Vector2 card = new(1480, 88); Mouse(card, MouseButton.Left); Mouse(card, MouseButton.Left, false); });
                 At(8.7f, () => { Say($"a click on a card selects squad 2 ({game.Picked.Count})", game.Picked.Count > 15 && game.Picked.All(u => u.Squad == 2)); foreach (var u in game.Squads.Of(5).Take(12).ToList()) b0.Hurt(u, 999); });
-                At(9.2f, () => { var q = game.Squads.All[5]; Say($"losses show: {q.Left}/{q.Formed}, {q.Doing}", q.Left == 8 && q.Doing == "Losing troopers"); Snap("c3_squads"); game.GetTree().Quit(); });
+                At(9.2f, () => { var q = game.Squads.All[5]; Say($"losses show: {q.Left}/{q.Formed}, {q.Doing}", q.Left == 8 && q.Doing == "Losing troopers"); Snap("c3_squads"); Key(Godot.Key.F9); }); At(9.6f, () => { Snap("c4_report"); game.GetTree().Quit(); });
             }
             time += dt; while (script.Count > 0 && time >= script.Peek().At) script.Dequeue().Do(); return;
+        }
+        if (minds)
+        {
+            // troopers on their own: over the sandbags, into cover, backing away, panic
+            if (script.Count == 0 && time == 0)
+            {
+                var w = game.Battle; w.Calm = true; w.Works.Salvage = 900; var men = game.Squads.Of(4).Concat(game.Squads.Of(5)).ToList(); Vector3 line = new(0, 0, 76); void At(float t, System.Action a) => script.Enqueue((t, a));
+                void Bugs(int n, float z) { for (int i = 0; i < n; i++) w.Spawn(i % 12 == 0 ? Kind.Brute : Kind.Skitter, new Vector3((i % 12 - 6) * 2.4f, 0, z - i / 12 * 3)).Roused = true; }
+                At(0.2f, () => { foreach (var (at, yaw) in w.Works.Line(Work.Sandbags, line + Vector3.Left * 20, line + Vector3.Right * 20)) w.Works.Build(Work.Sandbags, at, yaw); game.Watch(line, 6); });
+                At(4, () => w.Command(men.Where(u => u.Look == 0).OrderBy(u => u.Pos.Z).Take(2).ToList(), Order.Run, line + new Vector3(-6, 0, -9)));
+                At(9, () => { game.Watch(line, 13); w.Command(men, Order.Advance, line + new Vector3(0, 0, 4)); }); At(15, () => { Snap("m2_cover"); w.Command(men, Order.Run, line + new Vector3(0, 0, -12)); game.Watch(line + new Vector3(0, 0, -14), 20); });
+                At(19, () => Bugs(30, 40)); At(21.5f, () => Snap("m3_backing")); At(22.3f, () => { foreach (var u in men.Where(u => u.Alive).Where((_, i) => i % 2 == 0).ToList()) w.Hurt(u, 999); }); At(23.2f, () => Snap("m4_panic")); At(24.4f, () => { Snap("m5_panic_later"); game.GetTree().Quit(); });
+            }
+            time += dt; while (script.Count > 0 && time >= script.Peek().At) script.Dequeue().Do();
+            if (time is > 4 and < 9 && vaults < 8) { jumper ??= game.Battle.Units.Find(u => u.Jump != null && u.Jumped < 0.1f); if (jumper is { } j) { if (vaults == 0 && j.Jump is { } leap) game.Watch(leap.Over, 5); if (j.Jumped >= vaults * 0.135f || j.Jump == null) Snap($"m1_vault{vaults++}"); } }
+            return;
         }
         if (ruin)
         {

@@ -5,7 +5,7 @@
  */
 const path = require('path'), fs = require('fs'), { spawnSync } = require('child_process');
 const STYLE = 'chunky'; // Tom's choice: light enough for a whole army
-const CLIPS = ['rifle_idle', 'rifle_aim', 'rifle_fire', 'run_rifle', 'walk_aim', 'rifle_crouch_aim', 'death_back', 'death_front'];
+const CLIPS = ['rifle_idle', 'rifle_aim', 'rifle_fire', 'run_rifle', 'walk_aim', 'fence_vault_run', 'rifle_crouch_aim', 'death_back', 'death_front'];
 const suit = 'spacesuit:Suit=hexsuit#23272c,Seams=glow#4fd0ff', gloves = 'tacgloves:Fabric=rubber#26282c,Knuckles=panel#8f8a80', boots = 'sciboots:Shell=panel#b9ad96';
 const armour = (plate, accent, bulk = 1) => [`sciarmor:Plating=panel${plate},Core=glow#46d9ff,bulk=${bulk}`, `sciplates:Plating=panel${plate},Accent=ceramic${accent}`], helm = shell => `scihelm:Shell=panel${shell},Visor=glass#2fb6c8,Lights=glow#59e4ff`;
 // one entry per look: what is changed on AvatarLab's own archetype before it is generated

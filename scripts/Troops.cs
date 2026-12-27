@@ -7,17 +7,17 @@ namespace SMG;
 
 public enum Role { Rifle, Gunner, Marksman, Grenadier, Medic }
 
-/// <summary>What a role carries, once for the army and once (My...) for a player inside it. Speed and health are in here too.</summary>
+/// <summary>What a role carries, once for the army and once (My...) for a player inside it. Keep: how near it lets bugs come before it backs away. Speed and health are in here too.</summary>
 public sealed record Gear(string Name, float Hp, float Speed, float Range, float Damage, float Every, float Aim,
-    float MyEvery, float MyDamage, float MySpread, int Magazine, float Reload, float Zoom, int Grenades)
+    float MyEvery, float MyDamage, float MySpread, int Magazine, float Reload, float Zoom, int Grenades, float Keep)
 {
     static readonly Dictionary<Role, Gear> all = new()
     {
-        [Role.Rifle] = new("Rifle", 100, 5.2f, 32, 6, 0.37f, 0.85f, 0.095f, 24, 0.011f, 40, 1.5f, 45, 4),
-        [Role.Gunner] = new("Gunner", 170, 4.2f, 30, 3.8f, 0.13f, 0.66f, 0.066f, 21, 0.02f, 120, 2.8f, 55, 2),
-        [Role.Marksman] = new("Marksman", 80, 5.4f, 52, 60, 2.4f, 1.3f, 0.85f, 240, 0.03f, 8, 2.1f, 16, 2),
-        [Role.Grenadier] = new("Grenadier", 115, 5f, 27, 5, 0.42f, 0.8f, 0.11f, 19, 0.017f, 60, 1.9f, 55, 10),
-        [Role.Medic] = new("Medic", 90, 5.7f, 26, 5, 0.42f, 0.82f, 0.075f, 16, 0.014f, 35, 1.3f, 50, 3),
+        [Role.Rifle] = new("Rifle", 100, 5.2f, 32, 6, 0.37f, 0.85f, 0.095f, 24, 0.011f, 40, 1.5f, 45, 4, 9),
+        [Role.Gunner] = new("Gunner", 170, 4.2f, 30, 3.8f, 0.13f, 0.66f, 0.066f, 21, 0.02f, 120, 2.8f, 55, 2, 6),
+        [Role.Marksman] = new("Marksman", 80, 5.4f, 52, 60, 2.4f, 1.3f, 0.85f, 240, 0.03f, 8, 2.1f, 16, 2, 17),
+        [Role.Grenadier] = new("Grenadier", 115, 5f, 27, 5, 0.42f, 0.8f, 0.11f, 19, 0.017f, 60, 1.9f, 55, 10, 11),
+        [Role.Medic] = new("Medic", 90, 5.7f, 26, 5, 0.42f, 0.82f, 0.075f, 16, 0.014f, 35, 1.3f, 50, 3, 13),
     };
     public static Gear Of(Role r) => all[r];
 }
@@ -49,12 +49,14 @@ public sealed class Soldier
         foreach (string clip in player.GetAnimationList())
         {
             float length = (float)player.GetAnimation(clip).Length; int count = (int)MathF.Ceiling(length * Rate) + 1; s.Clips[clip] = (row, count, length); player.Play(clip);
+            // the battle moves whoever vaults, so the way the clip itself travels is taken out
+            Vector3 travel = Vector3.Zero; if (clip == "fence_vault_run") { int hip = sk.FindBone("Hips"); player.Seek(0, true); Vector3 from = (place * sk.GetBoneGlobalPose(hip)).Origin; player.Seek(length * 0.9999f, true); travel = Battle.Flat((place * sk.GetBoneGlobalPose(hip)).Origin - from); }
             for (int f = 0; f < count; f++, row++)
             {
-                player.Seek(length * f / (count - 1) * 0.9999f, true);
+                player.Seek(length * f / (count - 1) * 0.9999f, true); Transform3D stay = new Transform3D(Basis.Identity, -travel * f / (count - 1)) * place;
                 for (int b = 0; b < bones; b++)
                 {
-                    Transform3D m = place * sk.GetBoneGlobalPose(b) * back[b];
+                    Transform3D m = stay * sk.GetBoneGlobalPose(b) * back[b];
                     rows.AddRange(new[] { m.Basis.X.X, m.Basis.Y.X, m.Basis.Z.X, m.Origin.X, m.Basis.X.Y, m.Basis.Y.Y, m.Basis.Z.Y, m.Origin.Y, m.Basis.X.Z, m.Basis.Y.Z, m.Basis.Z.Z, m.Origin.Z });
                 }
             }
@@ -94,6 +96,8 @@ public sealed class Soldier
     {
         string clip; float t;
         if (!u.Alive) { clip = u.Variety > 0.5f ? "death_back" : "death_front"; t = MathF.Min(u.DeadFor, Clips[clip].Length); }
+        else if (u.Jump != null) { clip = "fence_vault_run"; t = MathF.Min(1, u.Jumped) * Clips[clip].Length; }
+        else if (u.Backing && u.Moving > 0.15f) { clip = "walk_aim"; t = Mathf.PosMod(-u.Phase / 1.9f / 1.5f, 1) * Clips[clip].Length; }
         else if (u.Moving > 0.15f) { clip = "run_rifle"; t = Mathf.PosMod(u.Phase / 1.9f / 3.1f, 1) * Clips[clip].Length; }
         else if (u.Fired < 0.3f) { clip = u.Kneel ? "rifle_crouch_aim" : "rifle_fire"; t = u.Fired; }
         else { clip = u.Kneel ? "rifle_crouch_aim" : u.Target != null ? "rifle_aim" : "rifle_idle"; t = Mathf.PosMod(u.Age + u.Variety * 9f, Clips[clip].Length); }
