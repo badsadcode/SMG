@@ -1,0 +1,8 @@
+.godot/
+bin/
+obj/
+build/
+shots/
+*.user
+# BadSFX sounds: the licence forbids loose files in a public repository
+assets/sfx/

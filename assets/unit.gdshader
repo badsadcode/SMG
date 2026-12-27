@@ -1,0 +1,39 @@
+shader_type spatial;
+// INSTANCE_CUSTOM: x = step phase, y = how fast it walks (0..1), z = just hit, w = 1 when dead
+uniform float stride = 0.3;
+uniform float lift = 0.16;
+uniform float shine = 0.0;
+varying vec4 look;
+varying vec3 spot;
+varying float dead;
+
+void vertex() {
+	float t = INSTANCE_CUSTOM.x + UV.x, w = UV.y * INSTANCE_CUSTOM.y;
+	VERTEX.z += sin(t) * w * stride;
+	VERTEX.y += max(0.0, cos(t)) * w * lift + abs(sin(INSTANCE_CUSTOM.x)) * INSTANCE_CUSTOM.y * lift * 0.18;
+	// legs of the dead curl up
+	VERTEX.x *= 1.0 - 0.55 * UV.y * INSTANCE_CUSTOM.w * shine;
+	VERTEX.y *= 1.0 - 0.4 * UV.y * INSTANCE_CUSTOM.w * shine;
+	look = vec4(UV2, INSTANCE_CUSTOM.z, 0.0);
+	dead = INSTANCE_CUSTOM.w;
+	spot = VERTEX;
+}
+
+float grain(vec3 p) {
+	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(0.0, 157.0, 113.0, 270.0) + dot(i, vec3(1.0, 157.0, 113.0))) * 43758.5453);
+	vec4 g = fract(sin(vec4(1.0, 158.0, 114.0, 271.0) + dot(i, vec3(1.0, 157.0, 113.0))) * 43758.5453);
+	vec4 m = mix(h, g, f.x);
+	return mix(mix(m.x, m.y, f.y), mix(m.z, m.w, f.y), f.z);
+}
+
+void fragment() {
+	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	float worn = grain(spot * 14.0) * 0.6 + grain(spot * 37.0) * 0.4;
+	float mud = smoothstep(0.55, 0.0, spot.y) * 0.6;
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = mix(c * mix(0.7, 1.1, worn), vec3(0.09, 0.07, 0.06), mud) + shine * rim * vec3(0.06, 0.2, 0.3);
+	ROUGHNESS = clamp(look.y + (worn - 0.5) * 0.3 + mud * 0.4, 0.1, 1.0);
+	METALLIC = shine * 0.35 * (1.0 - mud);
+	EMISSION = c * look.x * (1.0 - dead * 0.96) + vec3(1.0, 0.75, 0.5) * look.z * 0.05 * (1.0 - dead);
+}
