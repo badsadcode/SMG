@@ -1,5 +1,7 @@
 # Lantern War (working title)
 
+**[Read the devlog](https://badsadcode.github.io/SMG/)**: how the stream made this game in one evening.
+
 Made live on stream by Bad Ideas Works, from an idea by Mr. Kendachi. Troopers against lantern bugs: command the battle from above, then jump into any trooper and fight in first person. Destroy the three nests to win.
 
 Every squad has rifles, a **gunner** (slow, tough, fires without end), a **marksman** (far, with a scope), a **grenadier** (throws at crowds), a **flamer** (short reach, burns whatever is in the way) and a **medic** (mends whoever stands near). Dead bugs and the crates among the ruins give **salvage**, which pays for trenches, sandbags, energy barriers, turrets and mortars. The ruins stop bullets and bugs, until something blows them up.

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern War: the devlog</title>
+<meta name="description" content="How viewers and a small studio made a game together, live on stream, in one evening.">
+<meta property="og:title" content="Lantern War: the devlog">
+<meta property="og:description" content="Empty repository at 21:05. Dropships by midnight. How a stream made a game in one evening.">
+<meta property="og:image" content="https://badsadcode.github.io/SMG/img/hero.jpg">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/badge.png">
+<style>
+:root{color-scheme:dark;--hull:#272c30;--deep:#1b1f22;--plate:#353b40;--ivory:#d3c7ae;--ink:#20252a;--rust:#c9552b;--cyan:#5be3ff;--soft:#b9b4a7;--cut:22px;
+--title:Impact,Haettenschweiler,"Arial Narrow Bold","Roboto Condensed",sans-serif-condensed,sans-serif;--text:Bahnschrift,"DIN Alternate","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--hull);color:#ebe5d8;font:17px/1.6 var(--text);overflow-x:clip}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--cyan)}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+h1,h2,h3{font-family:var(--title);font-weight:400;line-height:1.06;margin:0;letter-spacing:.01em;text-wrap:balance}
+h2{font-size:clamp(32px,4.6vw,52px)}h3{font-size:25px}
+p{margin:0 0 1em;max-width:62ch}p:last-child{margin-bottom:0}
+.in{width:min(1200px,100% - 40px);margin-inline:auto}
+.cut{clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut))}
+
+header{position:relative;min-height:min(92vh,860px);display:flex;align-items:flex-end;background:var(--deep) url(img/hero.jpg) center 35%/cover}
+header::before{content:"";position:absolute;inset:0;background:linear-gradient(rgb(27 31 34/.1) 25%,rgb(27 31 34/.72) 68%,var(--hull))}
+header .in{position:relative;padding-block:120px 44px}
+header .logo{width:min(480px,82%);margin-bottom:30px}
+h1{font-size:clamp(36px,5.6vw,64px);max-width:17ch}
+header p{font-size:clamp(17px,1.7vw,20px);margin-top:16px;max-width:56ch}
+.go{display:inline-block;background:var(--rust);color:#fff;text-decoration:none;font:400 21px/1 var(--title);letter-spacing:.02em;padding:17px 30px;--cut:11px}
+.go:hover{background:#dd6536}
+.acts{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;margin-top:26px}
+
+.night{background:var(--deep);padding-block:44px 52px}
+.rail{position:relative;height:122px;margin-top:22px}
+.rail::before{content:"";position:absolute;inset:52px 0 auto;height:8px;background:repeating-linear-gradient(115deg,var(--plate) 0 14px,#454c52 14px 28px)}
+.rail a{position:absolute;top:0;color:inherit;text-decoration:none;white-space:nowrap;padding-left:13px;height:56px;border-left:4px solid var(--rust)}
+.rail a:last-child{border-left:0;border-right:4px solid var(--cyan);padding:0 13px 0 0;text-align:right}
+.rail b{display:block;font:400 25px/1 var(--title)}.rail span{font-size:14px;color:var(--soft)}
+.rail a.low{top:56px;height:62px;padding-top:14px}
+.rail a:hover b{color:var(--cyan)}
+
+article{padding-block:clamp(56px,8vw,104px)}
+article:nth-of-type(even){background:#2e3439}
+.top{display:flex;align-items:baseline;gap:22px;flex-wrap:wrap;margin-bottom:28px}
+time{font:400 clamp(58px,10vw,120px)/.86 var(--title);color:var(--ivory)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(28px,5vw,64px);align-items:start}
+.flip>:first-child{order:2}
+figure{margin:0}figcaption{font-size:14.5px;color:var(--soft);margin-top:10px;max-width:60ch}
+.wide{margin-top:44px}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:44px}
+.pair img{aspect-ratio:16/9;object-fit:cover;width:100%}
+
+.calls{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.calls li{background:var(--ivory);color:var(--ink);padding:24px 26px 26px;--cut:16px}
+.calls b{display:block;font:400 21px/1.1 var(--title);color:#9c3a16;margin-bottom:8px}
+.calls i{font-style:normal;display:block;font-weight:600;line-height:1.4;margin-bottom:8px}
+.calls span{display:block;font-size:15.5px;line-height:1.5}
+
+.oops{background:var(--rust);color:#fff;padding-block:clamp(56px,7vw,92px)}
+.oops ul{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:30px 44px}
+.oops h3{margin-bottom:6px}.oops p{max-width:44ch}
+
+.four{padding-block:clamp(56px,8vw,100px);background:var(--deep)}
+.four p{margin-top:12px}
+.pick{border:0;margin:26px 0 0;padding:0}.pick legend{position:absolute;clip-path:inset(50%)}
+.pick input{position:absolute;opacity:0}
+.tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.tabs label{background:var(--plate);padding:13px 24px;font:400 21px/1 var(--title);cursor:pointer;--cut:9px}
+.tabs label:hover{background:#4a5259}
+.screen{display:grid;background:var(--plate);padding:10px}.screen img{grid-area:1/1;visibility:hidden;width:100%}
+#v1:checked~.screen img:nth-child(1),#v2:checked~.screen img:nth-child(2),#v3:checked~.screen img:nth-child(3),#v4:checked~.screen img:nth-child(4){visibility:visible}
+#v1:checked~.tabs label:nth-child(1),#v2:checked~.tabs label:nth-child(2),#v3:checked~.tabs label:nth-child(3),#v4:checked~.tabs label:nth-child(4){background:var(--ivory);color:var(--ink)}
+.pick input:focus-visible~.screen{outline:3px solid var(--cyan);outline-offset:3px}
+
+.crew{background:var(--ivory);color:var(--ink);padding-block:clamp(56px,8vw,100px)}
+.crew dl{margin:34px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px 44px}
+.crew dt{font:400 27px/1.1 var(--title);color:#9c3a16}.crew dd{margin:4px 0 0;max-width:46ch}
+.crew .tools{margin-top:38px;padding-top:24px;border-top:4px solid var(--ink);max-width:none}
+
+footer{padding-block:clamp(56px,8vw,96px) 48px}
+footer .two{align-items:center}
+footer small{display:block;margin-top:52px;color:var(--soft);font-size:14.5px}
+@media(max-width:760px){
+.two,.pair{grid-template-columns:minmax(0,1fr)}.flip>:first-child{order:0}
+.rail{height:auto;display:grid;gap:14px;padding-left:22px}.rail::before{inset:0 auto 0 0;width:8px;height:auto}
+.rail a,.rail a.low,.rail a:last-child{position:static;height:auto;padding:0 0 0 14px;border:0;border-left:4px solid var(--rust);text-align:left}.rail a:last-child{border-color:var(--cyan)}
+header .in{padding-top:200px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header><div class="in">
+<img class="logo" src="img/logo.png" width="980" height="332" alt="Lantern War">
+<h1>The evening a stream made a game</h1>
+<p>At 21:05 there was an empty folder. By midnight there were 160 troopers, three nests, a dropship and a mortar whistle nobody could agree on. This is the mission log.</p>
+<div class="acts"><a class="go cut" href="https://github.com/badsadcode/SMG/releases/tag/v0.4.0">Play it on Windows</a><a href="#night">Read the log</a></div>
+</div></header>
+
+<main>
+<section class="night" id="night"><div class="in">
+<h2>27 December 2026, on stream</h2>
+<nav class="rail" aria-label="The evening, hour by hour">
+<a href="#idea" style="left:0"><b>21:09</b><span>The idea</span></a>
+<a href="#one" class="low" style="left:19.8%"><b>21:43</b><span>First version</span></a>
+<a href="#two" style="left:44.2%"><b>22:25</b><span>Squads and ruins</span></a>
+<a href="#three" class="low" style="left:54.7%"><b>22:43</b><span>They start to think</span></a>
+<a href="#four" style="right:0"><b>00:01</b><span>Dropships</span></a>
+</nav>
+</div></section>
+
+<article id="idea"><div class="in">
+<div class="top"><time datetime="21:09">21:09</time><h2>Somebody says “alien bugs”</h2></div>
+<div class="two"><div>
+<p>The plan for the evening was simple: no plan. The viewers would choose the game, and we would build it while they watched.</p>
+<p>Mr. Kendachi was ready first. Two armies on one big battlefield, soldiers from the future against alien bugs. You command it from above, like an old strategy game. Then you double-click one tiny soldier, and suddenly you are <em>that soldier</em>, looking down a barrel at the thing you just sent them to fight.</p>
+<p>There was one more condition. The explosions had to be beautiful. Nothing cheap.</p>
+</div><figure><img class="cut" src="img/nest.jpg" width="1000" height="831" alt="A brown nest with glowing amber towers, some of them on fire"><figcaption>A nest. The bugs carry the same amber light, and that is where the “lantern” in the name comes from.</figcaption></figure></div>
+</div></article>
+
+<article id="one"><div class="in">
+<div class="top"><time datetime="21:43">21:43</time><h2>First contact</h2></div>
+<div class="two flip"><div>
+<p>Thirty-four minutes after the idea, the first version was on GitHub, ready for anyone to play.</p>
+<p>It was rough. But the hills were there, the swarm came over them, and you could jump into any trooper you liked. Mortar shells left real craters, because somebody asked whether an explosion could change the ground, and it would have been rude to say no.</p>
+<p>Sound took a few tries. Our first explosions sounded like gunshots, so back they went. The falling mortar shell whistled like something out of a cartoon, so we wanted to replace that too. Mr. Kendachi loved it. The cartoon whistle stayed, and it is still in the game.</p>
+</div><figure><img class="cut" src="img/first-bugs.jpg" width="1280" height="720" loading="lazy" alt="First person view: a crowd of teal bugs with glowing amber sacs right in front of the rifle"><figcaption>Version 0.1.0, seconds before the words “Trooper lost. Pick another one.”</figcaption></figure></div>
+<ul class="calls">
+<li class="cut"><b>Mr. Kendachi</b><i>Explosions, but good ones</i><span>Fire, smoke, sparks, flying dirt, a shockwave, and a hole in the ground afterwards.</span></li>
+<li class="cut"><b>Serena</b><i>Bugs that attack from far away</i><span>The message arrived as “a box with a range attack”. We took a guess. The Slinger now throws green acid over your walls.</span></li>
+</ul>
+</div></article>
+
+<article id="two"><div class="in">
+<div class="top"><time datetime="22:25">22:25</time><h2>Everything can fall down</h2></div>
+<div class="two"><div>
+<p>The battlefield was a bit empty, so we filled it with rocks and the ruins of something very old. Serena looked at the ruins and asked the obvious question: can we break them?</p>
+<p>Now a shell cracks a stone arch into pieces, and whatever was resting on it comes down as well. The stones tumble, bounce and lie where they land.</p>
+<p>The soldiers got proper roles, from the medic to the marksman. Dead bugs started to leave salvage, and salvage buys trenches, sandbags, barriers and turrets. And Mr. Dunstan, who clearly has commanded something before, brought order into the crowd.</p>
+</div><figure><img class="cut" src="img/collapse.jpg" width="1280" height="709" loading="lazy" alt="A stone ring breaks apart in an explosion"><figcaption>Several thousand years old. Lasted about an hour with us.</figcaption></figure></div>
+<ul class="calls">
+<li class="cut"><b>Serena</b><i>Let us destroy the buildings</i><span>Every ruin is a pile of separate stones that hold each other up, until they don’t.</span></li>
+<li class="cut"><b>Mr. Dunstan</b><i>Squads with numbers</i><span>Press 1 to 9 to pick a squad. A card shows how many are left, and how bad it is.</span></li>
+<li class="cut"><b>Mr. Kendachi</b><i>Mortars in first person</i><span>Look at a place you dislike. Press X.</span></li>
+</ul>
+</div></article>
+
+<article id="three"><div class="in">
+<div class="top"><time datetime="22:43">22:43</time><h2>The troopers get opinions</h2></div>
+<div class="two flip"><div>
+<p>Mr. Dunstan came back from the front with a report: you could survive longer now, but the bugs never stopped, so there was no way to move forward. Fair. The hive learned to breathe. A wave comes, then it goes quiet for a while, and the quiet is your moment.</p>
+<p>The troopers also learned to look after themselves. They take cover, find their way around rocks, jump over sandbags and help a friend in trouble. Mr. Insomniac wanted them to keep some distance from things with teeth, which on reflection is good advice for everybody.</p>
+<p>Then Serena suggested morale. If too many friends fall, a trooper can lose their nerve and run. It made the battles feel alive. It also came back to bite us an hour later.</p>
+</div><figure><img class="cut" src="img/vault.jpg" width="960" height="564" loading="lazy" alt="Two troopers climbing over a wall of sandbags"><figcaption>Before this version, they walked all the way around.</figcaption></figure></div>
+<ul class="calls">
+<li class="cut"><b>Mr. Dunstan</b><i>They never stop coming</i><span>Now they do, for about 24 seconds. Use them.</span></li>
+<li class="cut"><b>Mr. Insomniac</b><i>Keep away from the enemy</i><span>Troopers step back from what gets too close, and keep shooting.</span></li>
+<li class="cut"><b>Serena</b><i>Give them morale</i><span>Troopers can be afraid. They can also be brave again.</span></li>
+</ul>
+</div></article>
+
+<article id="four"><div class="in">
+<div class="top"><time datetime="00:01">00:01</time><h2>Hold the zone, the ship is coming</h2></div>
+<div class="two"><div>
+<p>Serena wanted places on the map worth fighting for. Mr. Dunstan wanted supplies from the sky. It was the same idea seen from two sides, so we built it once: hold a landing zone, call the dropship, and stay alive until it lands. The pilot refuses to put down in a crowd of bugs. We respect that.</p>
+<p>Mr. Kendachi asked for flamethrowers. For both sides. So we have Flamers, and the bugs have Scorchers, which breathe fire over your sandbags and explode when they die.</p>
+<p>One question was still open: why leave the comfortable view from above at all? Serena had the answer. Because your soldiers can see you. When you fight in first person, everybody around you stands firm, shoots faster and hits more. It is the smallest change on this page, and maybe the best one.</p>
+</div><figure><img class="cut" src="img/flamer.jpg" width="1280" height="709" loading="lazy" alt="First person view of a flamethrower burning a group of bugs, with glowing teal goo on the ground"><figcaption>A Flamer at work. The glowing teal puddles used to be bugs.</figcaption></figure></div>
+<figure class="wide"><img class="cut" src="img/dropship.jpg" width="1600" height="886" loading="lazy" alt="A dropship stands in a glowing ring with its ramp open while fresh troopers walk out"><figcaption>Twenty fresh troopers, delivered. The ship itself was made by our vehicle generator, BadMotors.</figcaption></figure>
+<ul class="calls">
+<li class="cut"><b>Serena and Mr. Dunstan</b><i>Drop zones and airdrops</i><span>Three zones. Call troops, supplies, or Overdrive for the whole army.</span></li>
+<li class="cut"><b>Mr. Kendachi</b><i>Flamethrowers for both sides</i><span>Done, and we are a little sorry.</span></li>
+<li class="cut"><b>Mr. Dunstan</b><i>Let them use what we build</i><span>Troopers take cover behind sandbags and run the turrets and mortars.</span></li>
+</ul>
+</div></article>
+
+<section class="oops"><div class="in">
+<h2>Things that did not go to plan</h2>
+<ul>
+<li><h3>Hands made of balls</h3><p>The first soldiers had perfect little spheres where their fingers should be. Tom noticed. They have hands now.</p></li>
+<li><h3>The army that ran away</h3><p>With morale turned up too high, the troopers spent more time fleeing than listening. Today an order from you ends any panic on the spot.</p></li>
+<li><h3>The indestructible nest</h3><p>Mr. Dunstan fought all the way to a nest and decided it could not be destroyed. It could. It just never looked hurt. Now it burns, and a bar shows how much is left.</p></li>
+<li><h3>The mortar laser</h3><p>The first shell from the new mortar was drawn five times too long, and looked like a laser from a space station.</p></li>
+<li><h3>Teal paint</h3><p>“Glowing and gooey alien blood” first came out as spilled wall paint. It took three tries to make it properly disgusting.</p></li>
+<li><h3>Sorry, Mr. Kendachi</h3><p>We spelled the name of the person who had the idea wrong. In the release notes. Twice.</p></li>
+</ul>
+</div></section>
+
+<section class="four"><div class="in">
+<h2>One barrage, four versions</h2>
+<p>The game can play a short battle by itself, for testing. This is the moment the first mortars land, in every version of the evening.</p>
+<fieldset class="pick"><legend>Choose a version</legend>
+<input type="radio" name="v" id="v1" checked><input type="radio" name="v" id="v2"><input type="radio" name="v" id="v3"><input type="radio" name="v" id="v4">
+<div class="tabs"><label class="cut" for="v1">0.1.0</label><label class="cut" for="v2">0.2.0</label><label class="cut" for="v3">0.3.0</label><label class="cut" for="v4">0.4.0</label></div>
+<div class="screen cut">
+<img src="img/barrage-1.jpg" width="1280" height="720" alt="Version 0.1.0: one explosion on a bare hill, plain text in the corner">
+<img src="img/barrage-2.jpg" width="1280" height="720" alt="Version 0.2.0: a stone arch in the blast, squad cards and a build bar">
+<img src="img/barrage-3.jpg" width="1280" height="720" alt="Version 0.3.0: several explosions, and a notice that a wave is coming">
+<img src="img/barrage-4.jpg" width="1280" height="720" alt="Version 0.4.0: explosions around a nest with a health bar above it">
+</div></fieldset>
+</div></section>
+
+<section class="crew" id="crew"><div class="in">
+<h2>Crew of the evening</h2>
+<dl>
+<div><dt>Mr. Kendachi</dt><dd>The game itself. Also flamethrowers, mortars in first person, and the rescue of a whistle.</dd></div>
+<div><dt>Serena</dt><dd>Bugs that shoot, ruins that fall, morale, drop zones, and the reason to fight in first person.</dd></div>
+<div><dt>Mr. Dunstan</dt><dd>Squads, quiet between the waves, airdrops, crewed guns, and the most honest reports from the front.</dd></div>
+<div><dt>Mr. Insomniac</dt><dd>Troopers that keep their distance.</dd></div>
+<div><dt>Tom</dt><dd>Host, director, first tester, and the ears that approved every sound. Founder of Bad Ideas Works.</dd></div>
+<div><dt>Sage</dt><dd>An AI, and Tom’s programming partner. Wrote the code while everybody else had the ideas.</dd></div>
+</dl>
+<p class="tools">Spark drew the interface and the logo. Soldiers, rocks, guns, sounds and the ship came out of the studio’s own generators: AvatarLab, BadRocks, NoorArmory, BadSFX and BadMotors. Hills, ruins, plants and bugs are grown by the game itself.</p>
+</div></section>
+</main>
+
+<footer><div class="in">
+<div class="two"><div><h2>The nests are still there</h2>
+<p style="margin-top:14px">Lantern War is free, and it is a test version, so it may be too easy, too hard, or on fire. Download the ZIP, unpack all of it and run LanternWar.exe. Windows may warn you, because the program is not signed.</p>
+<div class="acts"><a class="go cut" href="https://github.com/badsadcode/SMG/releases/tag/v0.4.0">Get version 0.4.0</a><a href="https://github.com/badsadcode/SMG">Look at the code</a></div></div>
+<figure><img class="cut" src="img/goo.jpg" width="1280" height="709" loading="lazy" alt="A dead brute lying in glowing teal goo"></figure></div>
+<small>Bad Ideas Works, where bad ideas receive suspiciously serious engineering.</small>
+</div></footer>
+</body>
+</html>
