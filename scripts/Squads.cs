@@ -37,6 +37,14 @@ public sealed class Squads
         All[number] = new Squad { Formed = men.Count }; Count(0);
     }
 
+    Dropship? from; int fresh;
+    /// <summary>A new trooper. All from one ship go to the same squad.</summary>
+    public void Reinforce(Unit u, Dropship? ship)
+    {
+        if (ship == null || ship != from) { from = ship; Count(0); fresh = Array.FindIndex(All, 1, s => s.Left == 0); if (fresh < 0) fresh = All[0].Left == 0 ? 0 : Array.IndexOf(All, All.MinBy(s => s.Left)); All[fresh] = new Squad { Formed = All[fresh].Left }; }
+        u.Squad = fresh; All[fresh].Formed++; Count(0);
+    }
+
     public void Tick(float dt) { foreach (var s in All) { s.Hurt += dt; s.Death += dt; s.Shot += dt; } if ((look -= dt) > 0) return; look = 0.2f; Count(0.2f); }
 
     void Count(float passed)

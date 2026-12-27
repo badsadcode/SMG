@@ -51,7 +51,7 @@ public partial class World : Node3D
             AddChild(new FogVolume { Position = t.Snap(new Vector3((i - 2) * 55f, 0, -30f + i % 2 * 50f)), Size = new Vector3(80, 9, 60), Material = new FogMaterial { Density = 0.035f, Albedo = new Color(0.75f, 0.72f, 0.8f), HeightFalloff = 0.4f, EdgeFade = 0.6f } });
     }
 
-    public void Bleed(Texture2D map) => ground.SetShaderParameter("blood", map);
+    public void Bleed(Blood b) { ground.SetShaderParameter("blood", b.Map); ground.SetShaderParameter("fresh", b.Fresh); }
 
     /// <summary>Redraws only the patches a crater touched, and clears its plants.</summary>
     public void Tick(float dt)

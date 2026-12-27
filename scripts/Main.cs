@@ -13,7 +13,7 @@ public partial class Main : Node3D
 	public Unit? Player;
 	public readonly List<Unit> Picked = new();
 	public bool Paused;
-	/// <summary>What the mouse is placing: -1 nothing, 0 to 3 a Work, Hud.Mortars a barrage.</summary>
+	/// <summary>What the mouse is placing: -1 nothing, 0 to 4 a Work, Hud.Mortars a barrage.</summary>
 	public int Tool = -1;
 	public int Rounds, Grenades;
 	public Gear Gear => Gear.Of(Player?.Role ?? Role.Rifle);
@@ -24,19 +24,19 @@ public partial class Main : Node3D
 	AudioStreamPlayer feet = null!; float stepLeft; int lastStep;
 	static int seed = 7;
 	readonly FastNoiseLite jitter = new() { Frequency = 0.012f };
-	Terrain land = null!; BattleView view = null!; WorksView works = null!; FirstPerson hands = null!; World world = null!; Hud hud = null!; Camera3D cam = null!; Node3D gun = null!; OmniLight3D flash = null!;
+	Terrain land = null!; BattleView view = null!; WorksView works = null!; DropsView drops = null!; FirstPerson hands = null!; AudioStreamPlayer tone = null!; World world = null!; Hud hud = null!; Camera3D cam = null!; Node3D gun = null!; OmniLight3D flash = null!;
 	readonly Report report = new(); readonly System.Diagnostics.Stopwatch frame = new(), part = new(); float thinking;
 	public Squads Squads = null!; int lastSquad = -1; ulong lastSquadAt;
 	Vector3 focus = new(0, 0, 78); float around, distance = 62f, wantDistance = 62f;
 	float yaw, pitch, jump, fall, trigger, aim, bob, blend = 1f;
-	Vector3 stride; Transform3D blendFrom; Vector2? press; Vector3? lineFrom; Demo? demo;
+	Vector3 stride; Transform3D blendFrom; Vector2? press, turnFrom; Vector3? lineFrom, turnAt; Demo? demo;
 
 	public override void _Ready()
 	{
 		land = new Terrain(seed); Battle = new Battle(land, seed); Squads = new Squads(Battle);
 		var args = OS.GetCmdlineUserArgs();
 		if (args.Contains("--test")) { SelfTest.Run(land); GetTree().Quit(SelfTest.Failed ? 1 : 0); return; }
-		AddChild(world = new World(land)); AddChild(view = new BattleView(Battle)); world.Bleed(view.Blood.Map); AddChild(works = new WorksView(Battle.Works, land));
+		AddChild(world = new World(land)); AddChild(view = new BattleView(Battle)); world.Bleed(view.Blood); AddChild(drops = new DropsView(Battle.Drops, land, view.Lying)); AddChild(works = new WorksView(Battle.Works, land));
 		AddChild(cam = new Camera3D { Fov = 55, Near = 0.04f, Far = 700, Current = true });
 		cam.AddChild(gun = new Node3D { Visible = false });
 		gun.AddChild(hands = new FirstPerson());
@@ -45,6 +45,7 @@ public partial class Main : Node3D
 		hud.Say("Destroy the three nests", 6f);
 		if (Sfx.One("wind") is { } wind) { if (wind is AudioStreamOggVorbis ogg) ogg.Loop = true; var air = new AudioStreamPlayer { Stream = wind, VolumeDb = -8f }; AddChild(air); air.Play(); }
 		AddChild(feet = new AudioStreamPlayer { Stream = Sfx.One("steps"), VolumeDb = -9f });
+		AddChild(tone = new AudioStreamPlayer { VolumeDb = -7f });
 		view.WarmUp(land.Snap(focus));
 		RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
 		if (args.Contains("--demo")) demo = new Demo(this);
@@ -57,16 +58,37 @@ public partial class Main : Node3D
 		if (!Paused || Player != null)
 		{
 			if (Player != null) Drive(Player, dt);
-			bool swarm = Battle.Swarming; Battle.Step(dt); Squads.Tick(dt);
+			bool swarm = Battle.Swarming; int nests = Battle.Nests; Battle.Step(dt); Squads.Tick(dt);
+			if (Battle.Nests < nests && Battle.Nests > 0) hud.Say($"Nest destroyed, {Battle.Nests} left", 5f); else
 			if (swarm != Battle.Swarming && !Battle.Won && !Battle.Lost) hud.Say(swarm ? "The hive is quiet: push now" : $"Wave {Battle.Wave} is coming", 3f);
 			if (Player is { Alive: false }) { Leave(); hud.Say("Trooper lost. Pick another one."); }
 		}
 		thinking = (float)part.Elapsed.TotalMilliseconds; Picked.RemoveAll(u => !u.Alive);
-		view.Inside = Player != null; view.Draw(Paused && Player == null ? 0 : dt);
+		Aim(); view.Inside = Player != null; view.Draw(Paused && Player == null ? 0 : dt);
 		if (Battle.Works.Found.Count > 0) hud.Say($"{Battle.Works.Found.Count * Works.CrateWorth} salvage found", 2f);
-		works.Draw(); Battle.Works.Found.Clear(); world.Tick(dt); Look(dt); Outline();
+		Landed(); drops.Draw(Paused && Player == null ? 0 : dt); works.Draw(); Battle.Works.Found.Clear(); world.Tick(dt); Look(dt); Outline();
 		if (last > 0) report.Note(last, thinking, (float)part.Elapsed.TotalMilliseconds - thinking, Situation);
 		demo?.Tick((float)delta);
+	}
+
+	/// <summary>The zone whose calls are on offer, or null.</summary>
+	public Zone? Calling;
+
+	/// <summary>C: offers the calls of the nearest secured zone. From inside, nearest to the player.</summary>
+	public void OfferCalls(Zone? zone = null)
+	{
+		if (Calling != null && (zone == null || zone == Calling)) { Calling = null; return; }
+		Vector3 here = Player?.Pos ?? Ground(GetViewport().GetMousePosition()) ?? focus; zone ??= Battle.Drops.Zones.Where(z => z.Ours).OrderBy(z => z.Pos.DistanceTo(here)).FirstOrDefault();
+		if (zone == null) hud.Say($"No drop zone yet: hold one with {Zone.Needed} troopers", 3f); else if (!zone.Ours) hud.Say($"{zone.Name}: bring {Zone.Needed} troopers and keep the bugs out", 3f); else { Pick(-1); Calling = zone; }
+	}
+	public void MakeCall(Call what) { if (Calling is not { } z) return; if (Battle.Drops.Problem(z, what) is { } no) hud.Say(no, 2.5f); else { Battle.Drops.Request(z, what); Calling = null; } }
+
+	/// <summary>Who has just walked down the ramp gets a squad: a free number, or the weakest squad. And what there is to say.</summary>
+	void Landed()
+	{
+		foreach (var u in Battle.Drops.Recruits) Squads.Reinforce(u, Battle.Drops.Ship); Battle.Drops.Recruits.Clear();
+		foreach (string s in Battle.Drops.News) { hud.Say(s, 4f); if ((s.EndsWith("dropship") ? Sfx.One("secured") : s == "Overdrive!" ? Sfx.One("overdrive") : null) is { } sound) { tone.Stream = sound; tone.Play(); } }
+		Battle.Drops.News.Clear(); if (Calling is { Ours: false }) Calling = null;
 	}
 
 	/// <summary>The battle in one line, for the F9 report.</summary>
@@ -108,13 +130,16 @@ public partial class Main : Node3D
 		{
 			if (k.Keycode == Key.F9) { hud.Say(Report.Save(report.Text(Situation(), GetViewport())), 5f); return; }
 			if (k.Keycode == Key.Enter && (Battle.Won || Battle.Lost)) { seed++; Input.MouseMode = Input.MouseModeEnum.Visible; GetTree().ReloadCurrentScene(); return; }
+			if (k.Keycode == Key.C) { OfferCalls(); return; }
+			if (Calling != null && k.Keycode is >= Key.Key1 and <= Key.Key3 && !k.CtrlPressed) { MakeCall((Call)(k.Keycode - Key.Key1)); return; }
+			if (Calling != null && k.Keycode == Key.Escape) { Calling = null; return; }
 			if (Player != null) { if (k.Keycode is Key.Tab or Key.Escape) Leave(); else if (k.Keycode == Key.R && Rounds < Gear.Magazine && Reload <= 0) Reload = Gear.Reload; else if (k.Keycode == Key.G) Lob(); else if (k.Keycode == Key.X) Mortars(); return; }
-			if (Tool >= 0 && k.Keycode is >= Key.Key1 and <= Key.Key4 && !k.CtrlPressed) { Pick((int)(k.Keycode - Key.Key1)); return; }
+			if (Tool >= 0 && k.Keycode is >= Key.Key1 and <= Key.Key5 && !k.CtrlPressed) { Pick((int)(k.Keycode - Key.Key1)); return; }
 			if (k.Keycode == Key.Space) Paused = !Paused;
 			else if (k.Keycode == Key.X) Mortars();
 			else if (k.Keycode == Key.B) Pick(Tool >= 0 ? -1 : (int)Work.Sandbags);
-			else if (k.Keycode == Key.Escape) Pick(-1);
-			else if (k.Keycode is >= Key.F1 and <= Key.F5) SelectRole((Role)(k.Keycode - Key.F1), k.ShiftPressed);
+			else if (k.Keycode == Key.Escape) { Pick(-1); turnAt = null; }
+			else if (k.Keycode is >= Key.F1 and <= Key.F6) SelectRole((Role)(k.Keycode - Key.F1), k.ShiftPressed);
 			else if (k.Keycode == Key.H) Battle.Command(Picked, Order.Hold, Vector3.Zero);
 			else if (k.Keycode == Key.F && Picked.Count > 0) Enter(Picked[0]);
 			else if (k.Keycode == Key.A && k.CtrlPressed) Select(Battle.Units.Where(u => !u.Bug && u.Alive), false);
@@ -139,6 +164,8 @@ public partial class Main : Node3D
 		if (b.ButtonIndex == MouseButton.WheelUp) wantDistance = Math.Max(9, wantDistance * 0.88f);
 		else if (b.ButtonIndex == MouseButton.WheelDown) wantDistance = Math.Min(130, wantDistance * 1.14f);
 		else if (b is { ButtonIndex: MouseButton.Left, Pressed: true } && hud.Tool(b.Position) is >= 0 and var tool) Pick(Tool == tool ? -1 : tool);
+		else if (b is { ButtonIndex: MouseButton.Left, Pressed: true } && hud.CallUnder(b.Position) is >= 0 and var call) MakeCall((Call)call);
+		else if (b is { ButtonIndex: MouseButton.Left, Pressed: true } && Tool < 0 && hud.ZoneUnder(b.Position) is { } zone) OfferCalls(zone);
 		else if (b is { ButtonIndex: MouseButton.Left, Pressed: true } && hud.RoleUnder(b.Position) is >= 0 and var role) SelectRole((Role)role, b.ShiftPressed);
 		else if (b is { ButtonIndex: MouseButton.Left, Pressed: true } && hud.SquadUnder(b.Position) is >= 0 and var squad) CallSquad(squad, b.ShiftPressed);
 		else if (Tool >= 0 && b.ButtonIndex == MouseButton.Left)
@@ -161,9 +188,21 @@ public partial class Main : Node3D
 		else if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
 		{
 			if (At(b.Position, true) is { } prey) { Battle.Command(Picked, Order.Attack, prey.Pos, prey); return; }
-			Vector3 o = cam.ProjectRayOrigin(b.Position), d = cam.ProjectRayNormal(b.Position); float t = land.Cast(o, d, 500);
-			if (t < 500) Battle.Command(Picked, b.ShiftPressed ? Order.Run : Order.Advance, land.Snap(o + d * t));
+			if (Picked.Count > 0) { turnAt = Ground(b.Position); turnFrom = b.Position; }
 		}
+		else if (b.ButtonIndex == MouseButton.Right && turnAt is { } goal) { Battle.Command(Picked, b.ShiftPressed ? Order.Run : Order.Advance, goal, null, Turned(b.Position)); turnAt = null; }
+	}
+
+	/// <summary>The way a dragged order points, or null for a plain click.</summary>
+	Vector3? Turned(Vector2 mouse) => turnAt is { } at && turnFrom is { } from && from.DistanceTo(mouse) > 12 && Ground(mouse) is { } to && Battle.Flat(to - at) is var way && way.Length() > 1.5f ? way : null;
+
+	/// <summary>While the right button is held: where everybody will stand, and which way they will look.</summary>
+	void Aim()
+	{
+		if (Player != null || Picked.Count == 0) turnAt = null;
+		view.Plan.Clear(); view.Arrow = null; if (turnAt is not { } at || Turned(GetViewport().GetMousePosition()) is not { } way) return;
+		foreach (var (_, place) in Battle.Formation(Picked, at, way)) view.Plan.Add(place);
+		view.Arrow = (at, way);
 	}
 
 	/// <summary>The unit under the cursor, with some mercy for shaky hands.</summary>
@@ -183,7 +222,7 @@ public partial class Main : Node3D
 	/// <summary>The spot of ground under the mouse.</summary>
 	Vector3? Ground(Vector2 mouse) { Vector3 o = cam.ProjectRayOrigin(mouse), d = cam.ProjectRayNormal(mouse); float t = land.Cast(o, d, 500); return t < 500 ? land.Snap(o + d * t) : null; }
 
-	void Pick(int tool) { Tool = tool; lineFrom = null; works.NoGhost(); }
+	void Pick(int tool) { Tool = tool; Calling = null; lineFrom = null; works.NoGhost(); }
 
 	/// <summary>From above at the mouse, from inside a trooper at the crosshair.</summary>
 	public void Mortars()
@@ -213,6 +252,9 @@ public partial class Main : Node3D
 		lastSquad = number; lastSquadAt = now; Select(Squads.Of(number), add);
 	}
 
+	/// <summary>Where a point is on the screen, if it is in view.</summary>
+	public Vector2? See(Vector3 p) => cam.IsPositionBehind(p) ? null : cam.UnprojectPosition(p) is var at && GetViewport().GetVisibleRect().HasPoint(at) ? at : null;
+
 	/// <summary>Where a squad's number floats on the screen, if it is in view.</summary>
 	public Vector2? Tag(Squads.Squad s) { Vector3 p = s.Middle + Vector3.Up * 4.5f; if (s.Left == 0 || cam.IsPositionBehind(p)) return null; Vector2 at = cam.UnprojectPosition(p); return GetViewport().GetVisibleRect().HasPoint(at) ? at : null; }
 
@@ -230,14 +272,14 @@ public partial class Main : Node3D
 	public void Enter(Unit u)
 	{
 		if (!u.Alive) return;
-		Pick(-1); hud.Intro = 0; Player = u; Battle.Lead(u); u.Leave(); hands.Take(u.Look); aim = 0; u.Possessed = true; u.Kneel = false; Paused = false; Grenades = Gear.Grenades; yaw = u.Yaw; pitch = 0; jump = fall = 0; stride = Vector3.Zero; Rounds = Gear.Magazine; Reload = 0;
+		Pick(-1); turnAt = null; hud.Intro = 0; Player = u; Battle.Lead(u); u.Leave(); hands.Take(u.Look); aim = 0; u.Possessed = true; u.Kneel = false; Paused = false; Grenades = Gear.Grenades; yaw = u.Yaw; pitch = 0; jump = fall = 0; stride = Vector3.Zero; Rounds = Gear.Magazine; Reload = 0;
 		blendFrom = cam.GlobalTransform; blend = 0; if (demo == null) Input.MouseMode = Input.MouseModeEnum.Captured;
 	}
 
 	public void Leave()
 	{
 		if (Player is not { } p) return;
-		p.Possessed = false; p.Order = Order.Guard; p.Goal = p.Post = p.Pos; p.March = null; Player = null; focus = p.Pos; around = yaw + Mathf.Pi; wantDistance = distance = 34f;
+		p.Possessed = false; p.Order = Order.Guard; p.Goal = p.Post = p.Pos; p.March = null; p.Facing = null; Player = null; focus = p.Pos; around = yaw + Mathf.Pi; wantDistance = distance = 34f;
 		blendFrom = cam.GlobalTransform; blend = 0; Input.MouseMode = Input.MouseModeEnum.Visible;
 	}
 
@@ -258,11 +300,11 @@ public partial class Main : Node3D
 		if (jump <= 0 && Down(Key.Space) && u.Jump == null) fall = Battle.Vault(u, stride) ? 5.6f : 4.8f;
 		jump += fall * dt; fall -= 14f * dt; if (jump <= 0) { jump = 0; fall = 0; }
 
-		aim = Mathf.MoveToward(aim, scoped ? 1 : 0, dt * 7f); Kick = Mathf.Lerp(Kick, 0, 1 - MathF.Exp(-dt * 13f)); HitMark -= dt; trigger -= dt;
+		aim = Mathf.MoveToward(aim, scoped ? 1 : 0, dt * 7f); Kick = Mathf.Lerp(Kick, 0, 1 - MathF.Exp(-dt * 13f)); HitMark -= dt; if (Battle.Seared) { HitMark = 0.1f; Battle.Seared = false; } trigger -= dt;
 		flash.LightEnergy = Mathf.MoveToward(flash.LightEnergy, 0, dt * 90f);
 		if (Reload > 0 && (Reload -= dt) <= 0) Rounds = Gear.Magazine;
 		bool fire = demo?.Firing ?? Input.IsMouseButtonPressed(MouseButton.Left);
-		if (fire && trigger <= 0 && Reload <= 0 && !sprint && blend >= 1) { trigger = Gear.MyEvery; Fire(); if (--Rounds <= 0) Reload = Gear.Reload; }
+		if (fire && trigger <= 0 && Reload <= 0 && !sprint && blend >= 1) { trigger = Gear.MyEvery / Battle.Haste; Fire(); if (--Rounds <= 0) Reload = Gear.Reload; }
 		float dip = Reload > 0 ? MathF.Sin(Reload / Gear.Reload * Mathf.Pi) : 0; Vector3 hip = new(0.2f, -0.27f, -hands.Ahead - 0.06f), eye = new(0, -hands.Sight - 0.025f, -hands.Ahead), sway = new Vector3(MathF.Cos(bob), -MathF.Abs(MathF.Sin(bob)), 0) * 0.012f * u.Moving * (1 - aim);
 		gun.Position = hip.Lerp(eye, aim) + sway + new Vector3(0, -0.14f * dip, Kick * 1.6f);
 		gun.Rotation = new Vector3(Reload > 0 ? -0.5f * dip : sprint ? -0.35f : 0, sprint ? 0.5f : 0, 0);
@@ -287,6 +329,7 @@ public partial class Main : Node3D
 
 	void Fire()
 	{
+		if (Player!.Role == Role.Flamer) { Vector3 tip = gun.ToGlobal(new Vector3(0, -0.02f, -hands.Length)), at = cam.GlobalPosition - cam.GlobalBasis.Z * 12; Battle.Spray(tip, at - tip, 16, Battle.PlayerTouch, false, true, 0.035f); Player.Fired = 0; Kick = 0.008f; flash.LightEnergy = 0.8f; return; }
 		float spread = Mathf.Lerp(Gear.MySpread, Gear.MySpread * 0.03f, aim) + Kick * 0.15f; Basis b = cam.GlobalBasis;
 		Vector3 from = cam.GlobalPosition, dir = (-b.Z + b.X * (GD.Randf() - 0.5f) * 2 * spread + b.Y * (GD.Randf() - 0.5f) * 2 * spread).Normalized();
 		float reach = land.Cast(from, dir, 220f); var hit = Battle.Trace(from, dir, ref reach);

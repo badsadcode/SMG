@@ -27,7 +27,7 @@ void fragment() {
 	float a = smoothstep(0.0, 0.07, body) * step(0.02, shape);
 	if (a < 0.05) discard;
 	float thick = smoothstep(0.0, 0.7, body);
-	ALBEDO = mix(ink, ink * 0.28, thick); ROUGHNESS = 0.16; SPECULAR = 0.6; EMISSION = ink * glow;
+	ALBEDO = mix(ink, ink * 0.28, thick); ROUGHNESS = mix(0.16, 0.06, step(0.01, glow)); SPECULAR = 0.6; EMISSION = ink * glow * mix(1.5, 0.75, thick);
 	NORMAL = normalize(NORMAL + vec3(dFdx(body), dFdy(body), 0.0) * 5.0 * vec3(-1.0, 1.0, 0.0));
 	ALPHA = a * mix(0.8, 1.0, thick);
 }

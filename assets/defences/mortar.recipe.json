@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Mortar",
+  "type": "mortar",
+  "style": "modern",
+  "seed": 1,
+  "params": {},
+  "mats": {
+    "tube": {
+      "type": "paint",
+      "color": "#b9ae98"
+    },
+    "iron": {
+      "type": "paint",
+      "color": "#7c3a20"
+    }
+  },
+  "wear": 0.35,
+  "dirt": 0.2,
+  "detail": "mid",
+  "attachments": {}
+}

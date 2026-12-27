@@ -33,6 +33,13 @@ public partial class RuinView : Node3D
         for (int i = 0; i < dust.Length; i++) AddChild(dust[i] = new GpuParticles3D { Amount = 26, Lifetime = 3.2f, OneShot = true, Explosiveness = 0.9f, Emitting = false, ProcessMaterial = how, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityAabb = new Aabb(-12, -8, -12, 24, 24, 24), DrawPass1 = new QuadMesh { Size = Vector2.One * 2.4f, Material = new StandardMaterial3D { AlbedoTexture = soft, VertexColorUseAsAlbedo = true, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, BillboardKeepScale = true, ProximityFadeEnabled = true, ProximityFadeDistance = 1f } } });
     }
 
+    readonly AudioStream[] falls = Sfx.Load("collapse"), thuds = Sfx.Load("stone"); readonly AudioStreamPlayer3D[] voices = new AudioStreamPlayer3D[6]; int nextVoice; ulong lastFall, lastThud;
+    void Sound(AudioStream[] what, Vector3 at, float pitch, float volume, ref ulong last, ulong gap)
+    {
+        ulong now = Time.GetTicksMsec(); if (what.Length == 0 || now - last < gap) return;
+        last = now; int i = nextVoice++ % voices.Length; if (voices[i] == null) AddChild(voices[i] = new AudioStreamPlayer3D { UnitSize = 18, MaxDistance = 300 }); var v = voices[i]; v.Stream = Sfx.Any(what); v.Position = at; v.PitchScale = pitch * (0.9f + GD.Randf() * 0.2f); v.VolumeDb = volume; v.Play();
+    }
+
     void Dust(Vector3 at, float size) { var d = dust[nextDust++ % dust.Length]; d.Position = at; d.Scale = Vector3.One * size; d.Restart(); }
 
     /// <summary>Call before the craters are marked as drawn.</summary>
@@ -47,6 +54,7 @@ public partial class RuinView : Node3D
         {
             var s = ruins.Slabs[f.Slab]; slabs[f.Slab].Visible = false; solid[f.Slab]?.QueueFree();
             if (s.Lit) continue;
+            Sound(falls, s.At, 1, -1, ref lastFall, 700);
             if (f.Shattered) { Dust(s.At, Mathf.Clamp(s.Size.Length() * 0.3f, 0.7f, 2f)); Shatter(s, Transform3D.Identity, f.From, f.Size, Vector3.Zero); }
             else { Transform3D at = new(Basis.Identity, s.At); var c = Body(slabs[f.Slab].Mesh, new BoxShape3D { Size = s.Size * 0.9f }, s.At, s.At, s.Size.X * s.Size.Y * s.Size.Z, s.Turn, -s.At); c.Slab = f.Slab; c.Body.AngularVelocity = new Vector3(r.NextSingle() - 0.5f, r.NextSingle() - 0.5f, r.NextSingle() - 0.5f) * 0.9f; c.Body.LinearVelocity = Away(s.At, f.From) with { Y = 0 } * 1.2f; }
         }
@@ -59,7 +67,7 @@ public partial class RuinView : Node3D
             c.Age += dt; moving++; Vector3 now = c.Body.LinearVelocity;
             if (c.Slab >= 0 && c.Age > 0.15f && (now - c.Speed).Length() > 3.2f)
             {
-                var s = ruins.Slabs[c.Slab]; chunks.RemoveAt(i); Vector3 low = c.Body.Position + Vector3.Down; Dust(c.Body.Position, 1.2f); Shatter(s, c.Body.Transform * new Transform3D(Basis.Identity, -s.At), low, 0, c.Speed * 0.45f); c.Body.QueueFree(); continue;
+                var s = ruins.Slabs[c.Slab]; chunks.RemoveAt(i); Vector3 low = c.Body.Position + Vector3.Down; Dust(c.Body.Position, 1.2f); Sound(thuds, c.Body.Position, 1, -2, ref lastThud, 90); Shatter(s, c.Body.Transform * new Transform3D(Basis.Identity, -s.At), low, 0, c.Speed * 0.45f); c.Body.QueueFree(); continue;
             }
             c.Speed = now; if (c.Body.Sleeping || c.Age > 14 || c.Body.Position.Y < land.Height(c.Body.Position.X, c.Body.Position.Z) - 4) { c.Still = true; c.Body.Freeze = true; }
         }

@@ -1,5 +1,5 @@
 shader_type spatial;
-// INSTANCE_CUSTOM: x = step phase, y = how fast it walks (0..1), z = just hit, w = 1 when dead
+// INSTANCE_CUSTOM: x = step phase, y = how fast it walks (0..1), z = just hit, w = 1 when dead, 2 when burnt
 uniform float stride = 0.3;
 uniform float lift = 0.16;
 uniform float shine = 0.0;
@@ -12,8 +12,8 @@ void vertex() {
 	VERTEX.z += sin(t) * w * stride;
 	VERTEX.y += max(0.0, cos(t)) * w * lift + abs(sin(INSTANCE_CUSTOM.x)) * INSTANCE_CUSTOM.y * lift * 0.18;
 	// legs of the dead curl up
-	VERTEX.x *= 1.0 - 0.55 * UV.y * INSTANCE_CUSTOM.w * shine;
-	VERTEX.y *= 1.0 - 0.4 * UV.y * INSTANCE_CUSTOM.w * shine;
+	VERTEX.x *= 1.0 - 0.55 * UV.y * min(INSTANCE_CUSTOM.w, 1.0) * shine;
+	VERTEX.y *= 1.0 - 0.4 * UV.y * min(INSTANCE_CUSTOM.w, 1.0) * shine;
 	look = vec4(UV2, INSTANCE_CUSTOM.z, 0.0);
 	dead = INSTANCE_CUSTOM.w;
 	spot = VERTEX;
@@ -33,7 +33,8 @@ void fragment() {
 	float mud = smoothstep(0.55, 0.0, spot.y) * 0.6;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(c * mix(0.7, 1.1, worn), vec3(0.09, 0.07, 0.06), mud) + shine * rim * vec3(0.06, 0.2, 0.3);
+	float burnt = clamp(dead - 1.0, 0.0, 1.0); ALBEDO *= mix(1.0, mix(0.06, 0.3, worn), burnt);
 	ROUGHNESS = clamp(look.y + (worn - 0.5) * 0.3 + mud * 0.4, 0.1, 1.0);
 	METALLIC = shine * 0.35 * (1.0 - mud);
-	EMISSION = c * look.x * (1.0 - dead * 0.96) + vec3(1.0, 0.75, 0.5) * look.z * 0.05 * (1.0 - dead);
+	EMISSION = c * look.x * (1.0 - min(dead, 1.0) * 0.96) + vec3(1.0, 0.75, 0.5) * look.z * 0.05 * (1.0 - min(dead, 1.0)) + vec3(1.0, 0.2, 0.02) * burnt * smoothstep(0.68, 0.8, worn) * 0.9;
 }

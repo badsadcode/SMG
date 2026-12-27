@@ -50,6 +50,17 @@ public static class Models
         return k.Build(m);
     }
 
+    /// <summary>A low, broad fuel tank on legs: charred plates with fire showing between them, and a snout to spit it with.</summary>
+    public static ArrayMesh Scorcher(Material m)
+    {
+        var k = new MeshKit(); Color coal = new(0.13f, 0.1f, 0.1f), rust = new(0.42f, 0.14f, 0.07f), hot = new(1f, 0.32f, 0.05f); Legs(k, 0.6f, 0.7f, 0.55f, 1.35f, 0.12f);
+        k.Set(hot, 0.4f, 2.4f).Ball(new(0, 0.95f, -0.45f), new(0.74f, 0.6f, 0.92f), 14, 9);
+        for (int i = 0; i < 4; i++) k.Set(i % 2 == 0 ? coal : rust, 0.6f).Ball(new(0, 0.98f, -1.12f + i * 0.42f), new(0.86f - MathF.Abs(i - 1.3f) * 0.13f, 0.72f - MathF.Abs(i - 1.3f) * 0.1f, 0.16f), 14, 6);
+        k.Set(coal, 0.55f).Ball(new(0, 0.78f, 0.62f), new(0.44f, 0.36f, 0.5f), 12, 7); k.Set(rust, 0.5f).Limb(new(0, 0.82f, 0.95f), new(0, 0.95f, 1.62f), 0.2f, 0.13f, 9); k.Set(hot, 0.3f, 3.4f).Ball(new(0, 0.96f, 1.66f), Vector3.One * 0.11f, 8, 5);
+        foreach (int s in new[] { -1, 1 }) { k.Set(hot, 0.3f, 2f).Ball(new(s * 0.27f, 1.02f, 0.88f), Vector3.One * 0.06f, 6, 4); k.Set(coal, 0.5f).Limb(new(s * 0.42f, 1.35f, -0.7f), new(s * 0.62f, 1.95f, -1.05f), 0.13f, 0.03f); }
+        return k.Build(m);
+    }
+
     public static ArrayMesh Nest(Material m)
     {
         var k = new MeshKit(); var r = new Random(5);

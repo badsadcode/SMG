@@ -20,6 +20,12 @@ public sealed class Demo
     readonly bool controls = OS.GetCmdlineUserArgs().Contains("--controls");
     /// <summary>`-- --demo --minds`: what troopers do by themselves.</summary>
     Unit? jumper; int vaults; readonly bool minds = OS.GetCmdlineUserArgs().Contains("--minds");
+    /// <summary>`-- --demo --fires`: flamethrowers on both sides.</summary>
+    readonly bool fires = OS.GetCmdlineUserArgs().Contains("--fires");
+    /// <summary>`-- --demo --drops`: a drop zone, the dropship, and goo.</summary>
+    readonly bool drops = OS.GetCmdlineUserArgs().Contains("--drops"); Dropship.Leg leg; float legged; readonly System.Collections.Generic.HashSet<string> heard = new();
+    /// <summary>`-- --demo --crews`: crewed guns, inspired troopers, goo from near.</summary>
+    readonly bool crews = OS.GetCmdlineUserArgs().Contains("--crews");
     readonly bool tour = OS.GetCmdlineUserArgs().Contains("--tour"); int place = -1;
 
     public void Tick(float dt)
@@ -32,7 +38,7 @@ public sealed class Demo
                 var b0 = game.Battle; int sites = 0; void Say(string what, bool ok) => GD.Print((ok ? "ok      " : "FAILED  ") + what); void At(float t, System.Action a) => script.Enqueue((t, a));
                 void Mouse(Vector2 p, MouseButton? k = null, bool down = true) { Input.WarpMouse(p); Input.ParseInputEvent(k is { } key ? new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = key, Pressed = down } : new InputEventMouseMotion { Position = p, GlobalPosition = p }); }
                 void Key(Godot.Key k) { foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = down }); }
-                Vector2 slot = new(728, 790), a = new(620, 420), c = new(980, 420);
+                Vector2 slot = new(692, 790), a = new(620, 420), c = new(980, 420);
                 At(0.5f, () => { game.Watch(new(0, 0, 84), 34); }); At(1.5f, () => { Mouse(slot, MouseButton.Left); Mouse(slot, MouseButton.Left, false); }); At(1.8f, () => { Say("a click on the sandbags picks them", game.Tool == 1); Mouse(a, MouseButton.Left); }); At(2, () => Mouse(c)); At(2.2f, () => Snap("c1_outline"));
                 At(2.4f, () => Mouse(c, MouseButton.Left, false)); At(2.7f, () => { sites = b0.Works.Sites.Count; Say($"a drag builds a line ({sites} pieces, {b0.Works.Salvage} salvage left)", sites >= 2 && b0.Works.Salvage < 100); Mouse(c, MouseButton.Right); }); At(3, () => { Say("a right click stops building", game.Tool == -1); Key(Godot.Key.F3); });
                 At(3.3f, () => { Say($"F3 selects the marksmen ({game.Picked.Count})", game.Picked.Count == 16 && game.Picked.All(u => u.Role == Role.Marksman)); Key(Godot.Key.F); }); At(4.5f, () => { Say("F jumps in", game.Player?.Role == Role.Marksman); var p = game.Player!.Pos; game.AimAt(game.Battle.Ground.Snap(p + new Vector3(0, 0, -28))); });
@@ -40,9 +46,60 @@ public sealed class Demo
                 At(8.1f, () => { Say($"3 selects squad 3 ({game.Picked.Count})", game.Picked.Count > 15 && game.Picked.All(u => u.Squad == 3)); game.Select(game.Picked.Take(7).ToList(), false); foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = Godot.Key.Key9, PhysicalKeycode = Godot.Key.Key9, Pressed = down, CtrlPressed = true }); });
                 At(8.4f, () => { var q = game.Squads.All; Say($"Ctrl+9 forms a squad of 7, and squad 3 keeps the rest ({q[9].Left}, {q[3].Left}/{q[3].Formed})", q[9].Left == 7 && q[9].Formed == 7 && q[3].Formed == 13); Vector2 card = new(1480, 88); Mouse(card, MouseButton.Left); Mouse(card, MouseButton.Left, false); });
                 At(8.7f, () => { Say($"a click on a card selects squad 2 ({game.Picked.Count})", game.Picked.Count > 15 && game.Picked.All(u => u.Squad == 2)); foreach (var u in game.Squads.Of(5).Take(12).ToList()) b0.Hurt(u, 999); });
-                At(9.2f, () => { var q = game.Squads.All[5]; Say($"losses show: {q.Left}/{q.Formed}, {q.Doing}", q.Left == 8 && q.Doing == "Losing troopers"); Snap("c3_squads"); Key(Godot.Key.F9); }); At(9.6f, () => { Snap("c4_report"); game.GetTree().Quit(); });
+                At(9.2f, () => { var q = game.Squads.All[5]; Say($"losses show: {q.Left}/{q.Formed}, {q.Doing}", q.Left == 8 && q.Doing == "Losing troopers"); Snap("c3_squads"); Key(Godot.Key.F9); }); At(9.6f, () => { Snap("c4_report"); Key(Godot.Key.Key3); });
+                At(9.9f, () => { game.Watch(new(0, 0, 84), 34); }); At(10.6f, () => Mouse(a, MouseButton.Right)); At(10.8f, () => Input.ParseInputEvent(new InputEventMouseMotion { Position = c, GlobalPosition = c, ButtonMask = MouseButtonMask.Right })); At(10.9f, () => Input.WarpMouse(c)); At(11.3f, () => Snap("c5_facing"));
+                At(11.5f, () => { Say("nobody walks before the button is let go", game.Picked.All(u => u.Facing == null)); Mouse(c, MouseButton.Right, false); }); At(11.8f, () => { Say($"a dragged order sets where they look ({game.Picked.Count(u => u.Facing != null)} of {game.Picked.Count})", game.Picked.Count > 0 && game.Picked.All(u => u.Facing is { } f && Mathf.Abs(Mathf.AngleDifference(f, Side())) < 0.4f)); });
+                At(19, () => { Snap("c6_faced"); Key(Godot.Key.C); });
+                At(19.3f, () => { Say("C without a zone calls nothing", game.Calling == null && b0.Drops.Ship == null); var z = b0.Drops.Zones[0]; b0.Calm = true; int k = 0; foreach (var u in b0.Units.Where(u => u.Bug && u.Kind != Kind.Nest).ToList()) b0.Units.Remove(u); foreach (var u in game.Squads.Of(1)) { u.Leave(); u.Order = Order.Guard; u.Pos = u.Post = u.Goal = b0.Ground.Snap(z.Pos + new Vector3(k % 5 * 2 - 4, 0, -8 - k / 5 * 1.5f)); k++; } game.Watch(z.Pos, 34); });
+                At(28, () => Key(Godot.Key.C)); At(28.3f, () => { Say("C opens the calls of a secured zone", game.Calling == b0.Drops.Zones[0]); Key(Godot.Key.Escape); }); At(28.6f, () => { Say("Esc closes them", game.Calling == null); var at = game.See(b0.Drops.Zones[0].Pos + Vector3.Up * 5)!.Value; Mouse(at, MouseButton.Left); Mouse(at, MouseButton.Left, false); });
+                At(28.9f, () => { Say("a click on the zone opens them", game.Calling == b0.Drops.Zones[0]); Key(Godot.Key.Key2); }); At(29.2f, () => { Say("2 calls supplies", game.Calling == null && b0.Drops.Ship?.Load == SMG.Call.Supplies); Key(Godot.Key.B); }); At(29.4f, () => Key(Godot.Key.Key5)); At(29.6f, () => { Say("B, then 5 picks the mortar", game.Tool == (int)Work.Mortar); Key(Godot.Key.Escape); });
+                At(30, () => { game.Enter(game.Squads.Of(1).First()); }); At(30.8f, () => { Say($"a player inspires the troopers around ({b0.Units.Count(u => u.Inspired)})", b0.Units.Count(u => u.Inspired) >= 15); Snap("c7_inspired"); game.GetTree().Quit(); });
             }
             time += dt; while (script.Count > 0 && time >= script.Peek().At) script.Dequeue().Do(); return;
+        }
+        if (crews)
+        {
+            if (script.Count == 0 && time == 0)
+            {
+                var w = game.Battle; w.Calm = true; w.Works.Salvage = 5000; void At(float t, System.Action a) => script.Enqueue((t, a)); foreach (var u in w.Units.Where(u => u.Bug && u.Kind != Kind.Nest).ToList()) w.Units.Remove(u); Vector3 m = game.Squads.All[4].Middle;
+                At(0.1f, () => { foreach (var (at, yaw) in w.Works.Line(Work.Sandbags, m + new Vector3(-10, 0, -9), m + new Vector3(10, 0, -9))) w.Works.Build(Work.Sandbags, at, yaw); w.Works.Build(Work.Turret, m + new Vector3(-5, 0, -5), Mathf.Pi); w.Works.Build(Work.Mortar, m + new Vector3(5, 0, -5), Mathf.Pi); game.Watch(m + new Vector3(0, 0, -6), 17); });
+                At(8, () => { for (int i = 0; i < 40; i++) w.Spawn(i % 13 == 0 ? Kind.Brute : Kind.Skitter, m + new Vector3((i % 10 - 5) * 1.8f, 0, -62 - i / 10 * 2)).Roused = true; Snap("f1_crews"); }); At(8.1f, () => game.Watch(m + new Vector3(5, 0, -5), 7)); for (int i = 0; i < 5; i++) { int n = i; At(8.5f + i * 0.35f, () => Snap($"f2_mortar_{n}")); }
+                At(12, () => { var me = game.Squads.Of(4).First(u => u.Cover == null); game.Enter(me); game.AimAt(m + new Vector3(0, 1, -12)); }); At(12.6f, () => Snap("f3_inspired"));
+                At(18, () => { game.Leave(); foreach (var u in w.Units.Where(u => u.Bug && u.Kind != Kind.Nest).ToList()) w.Units.Remove(u); for (int i = 0; i < 9; i++) w.Spawn(i == 0 ? Kind.Brute : Kind.Skitter, m + new Vector3((i % 3 - 1) * 2, 0, -24 - i / 3 * 2)).Speed = 0.01f; game.Watch(m + new Vector3(0, 0, -25), 9); }); At(18.6f, () => { foreach (var u in w.Units.Where(u => u.Bug && u.Kind != Kind.Nest).ToList()) w.Hurt(u, 9999, new Vector3(0.3f, 0, -1)); }); At(19.3f, () => Snap("f4_goo_1s")); At(23, () => Snap("f5_goo_4s")); At(30, () => { Snap("f5_goo_11s"); var me = game.Squads.Of(4).First(u => u.Alive); me.Pos = w.Ground.Snap(m + new Vector3(0, 0, -16)); game.Enter(me); game.AimAt(w.Ground.Snap(m + new Vector3(0, 0, -23))); }); At(31, () => { Snap("f5_goo_near"); game.Leave(); game.Watch(m + new Vector3(0, 0, -25), 9); }); At(45, () => { Snap("f6_goo_26s"); game.GetTree().Quit(); });
+            }
+            time += dt; while (script.Count > 0 && time >= script.Peek().At) script.Dequeue().Do(); return;
+        }
+        if (drops)
+        {
+            // a zone gets secured, the ship lands and leaves; and goo on the way
+            if (script.Count == 0 && time == 0)
+            {
+                var w = game.Battle; w.Calm = true; var z = w.Drops.Zones[0]; void At(float t, System.Action a) => script.Enqueue((t, a)); foreach (var u in w.Units.Where(u => u.Bug && u.Kind != Kind.Nest).ToList()) w.Units.Remove(u);
+                var men = game.Squads.Of(7).Concat(game.Squads.Of(8)).ToList(); int k = 0; foreach (var u in men) { u.Pos = u.Post = u.Goal = w.Ground.Snap(z.Pos + new Vector3((k % 10 - 4.5f) * 2, 0, -9 - k / 10 * 2)); k++; }
+                At(0.2f, () => { game.Select(System.Array.Empty<Unit>(), false); game.Watch(z.Pos, 34); }); At(4, () => Snap("d1_securing")); At(8, () => { game.OfferCalls(z); }); At(8.4f, () => { Snap("d2_calls"); game.MakeCall(SMG.Call.Troops); });
+                At(8.8f, () => { w.Boost = 5; w.Drops.News.Add("Overdrive!"); }); At(9, () => { for (int i = 0; i < 46; i++) w.Spawn(i % 15 == 0 ? Kind.Brute : i % 9 == 0 ? Kind.Slinger : Kind.Skitter, z.Pos + new Vector3((i % 12 - 6) * 2.4f, 0, -46 - i / 12 * 3)).Roused = true; }); At(13.5f, () => { game.Watch(z.Pos + new Vector3(0, 0, -20), 15); Snap("d3_fight"); }); At(15.2f, () => Snap("d4_goo"));
+                At(16, () => { foreach (var u in w.Units.Where(u => u.Bug && u.Kind != Kind.Nest).ToList()) w.Hurt(u, 9999, new Vector3(0, 0, -1)); }); At(16.12f, () => Snap("d5_goo_burst")); At(17, () => { Snap("d6_goo_wet"); game.Watch(z.Pos, 30); });
+            }
+            time += dt; while (script.Count > 0 && time >= script.Peek().At) script.Dequeue().Do();
+            // which sounds really play
+            foreach (var n in game.FindChildren("*", "", true, false)) if ((n is AudioStreamPlayer3D { Playing: true } p3 ? p3.Stream : n is AudioStreamPlayer { Playing: true } p2 ? p2.Stream : null) is { ResourcePath: var path } && path != "" && heard.Add(path)) GD.Print($"heard {System.IO.Path.GetFileName(path)} at {time:0.0}");
+            if (time > 17 && game.Battle.Drops.Ship is { } s) { if (s.Now != leg) { leg = s.Now; legged = 0; GD.Print($"ship {leg} at {time:0.0}"); } float was = legged; legged += dt; foreach (float at in new[] { 0.5f, 2.2f, 6f }) if (was < at && legged >= at) Snap($"e{(int)leg}_{leg}_{at:0}"); if (leg == Dropship.Leg.Landed && was < 3 && legged >= 3) game.Watch(s.Pos + new Vector3(0, 0, 9), 15); }
+            else if (time > 24) { Snap("e9_after"); game.GetTree().Quit(); }
+            return;
+        }
+        if (fires)
+        {
+            // a flamer at work from outside and inside, a Scorcher, burning nests
+            if (script.Count == 0 && time == 0)
+            {
+                var w = game.Battle; w.Calm = true; void At(float t, System.Action a) => script.Enqueue((t, a)); var f = w.Units.Where(u => u.Role == Role.Flamer).OrderBy(u => u.Pos.Length()).First(); Vector3 p = f.Pos;
+                w.Units.RemoveAll(u => !u.Bug && u != f && u.Pos.DistanceTo(p) < 16); foreach (var u in w.Units.Where(u => u.Kind == Kind.Nest).Take(1)) w.Hurt(u, 5500); foreach (var u in w.Units.Where(u => u.Bug && u.Kind != Kind.Nest).ToList()) w.Units.Remove(u);
+                At(0.2f, () => { game.Watch(p + new Vector3(0, 0, -6), 13); for (int i = 0; i < 14; i++) w.Spawn(i == 5 ? Kind.Brute : Kind.Skitter, p + new Vector3((i % 7 - 3) * 1.6f, 0, -26 - i / 7 * 3)).Roused = true; });
+                At(1.6f, () => Snap("x1_flamer")); At(2.1f, () => Snap("x2_flamer")); At(3.4f, () => Snap("x3_burning")); At(5, () => { Snap("x4_after"); foreach (var u in w.Units.Where(u => u.Bug && u.Kind != Kind.Nest).ToList()) w.Hurt(u, 9999); var s = w.Spawn(Kind.Scorcher, p + new Vector3(2, 0, -16)); s.Roused = true; s.Hp = s.MaxHp = 4000; f.Hp = f.MaxHp = 4000; });
+                for (int i = 0; i < 4; i++) { int k = i; At(6.6f + i * 0.8f, () => Snap($"x5_scorcher{k}")); } At(10, () => { foreach (var u in w.Units.Where(u => u.Kind == Kind.Scorcher).ToList()) w.Hurt(u, 9999); }); At(10.15f, () => Snap("x6_burst"));
+                At(11, () => { game.Enter(f); }); At(12, () => { for (int i = 0; i < 6; i++) w.Spawn(Kind.Skitter, f.Pos + new Vector3((i - 3) * 1.5f, 0, -12)).Roused = true; game.AimAt(f.Pos + new Vector3(0, 0.8f, -9)); Firing = true; }); At(12.7f, () => Snap("x7_inside")); At(13.4f, () => { Snap("x8_inside"); Firing = false; game.Leave(); var n = w.Units.First(u => u.Kind == Kind.Nest); game.Watch(n.Pos, 26); }); At(15, () => { Snap("x9_nest"); game.GetTree().Quit(); });
+            }
+            time += dt; if (Firing && game.Player is { } me0) game.AimAt(me0.Pos + new Vector3(0, 0.8f, -9)); while (script.Count > 0 && time >= script.Peek().At) script.Dequeue().Do(); return;
         }
         if (minds)
         {
@@ -116,6 +173,9 @@ public sealed class Demo
         if (Next(14, 33f)) Snap("7_back_in_command");
         if (Next(15, 34f)) { GD.Print($"demo: {frames / counted:0} fps on average, slowest frame {worst * 1000:0} ms, {b.Units.Count} units, {b.Kills} kills, {b.Troopers} troopers"); game.GetTree().Quit(); }
     }
+
+    /// <summary>To the right on the screen, as a heading.</summary>
+    float Side() { var x = game.GetViewport().GetCamera3D().GlobalBasis.X; return Mathf.Atan2(x.X, x.Z); }
 
     /// <summary>A bug near our lines, with company.</summary>
     static Vector3 Crowd(Battle b) { var men = b.Units.Where(u => !u.Bug && u.Alive).ToList(); return b.Units.Where(u => u.Bug && u.Alive && u.Kind != Kind.Nest).OrderBy(u => men.Min(m => m.Pos.DistanceSquaredTo(u.Pos))).Skip(12).First().Pos; }

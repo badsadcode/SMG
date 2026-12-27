@@ -17,7 +17,7 @@ public partial class Explosions : Node3D
         public FogVolume Smoke = null!; public FogMaterial Mist = null!; public AudioStreamPlayer3D Voice = null!;
     }
     readonly Bang[] bangs = new Bang[16];
-    readonly Decal[] scorches = new Decal[48]; readonly float[] embers = new float[48];
+    readonly Decal[] scorches = new Decal[110]; readonly float[] embers = new float[110];
     AudioStream[] booms = null!;
     int next, nextScorch; GpuParticlesCollisionHeightField3D floor = null!; float remap;
     /// <summary>0..1, how hard the camera shakes right now.</summary>
@@ -67,7 +67,13 @@ public partial class Explosions : Node3D
         if (remap <= 0) remap = 0.4f;
         float far = ear.DistanceTo(at); b.Sound = far / 340f; b.Voice.Stream = Sfx.Any(booms); b.Voice.Position = at; b.Voice.PitchScale = Mathf.Clamp(1.25f - size * 0.045f + GD.Randf() * 0.12f, 0.55f, 1.3f); b.Voice.VolumeDb = Mathf.Lerp(-7, 3, Mathf.Clamp(size / 12f, 0, 1));
         Trauma = Math.Min(1, Trauma + Mathf.Clamp(size * 1.3f / (far + 4f), 0, 0.85f));
-        int k = nextScorch++ % scorches.Length; var d = scorches[k]; d.Position = at; d.Size = new Vector3(size * 1.7f, 6, size * 1.7f); d.Rotation = new Vector3(0, GD.Randf() * Mathf.Tau, 0); d.Visible = true; embers[k] = 1;
+        Scorch(at, size * 1.7f, 1);
+    }
+
+    /// <summary>A burnt mark on the ground, glowing for a while.</summary>
+    public void Scorch(Vector3 at, float wide, float hot)
+    {
+        int k = nextScorch++ % scorches.Length; var d = scorches[k]; d.Position = at; d.Size = new Vector3(wide, 6, wide); d.Rotation = new Vector3(0, GD.Randf() * Mathf.Tau, 0); d.Visible = true; embers[k] = hot;
     }
 
     public void Tick(float dt)

@@ -5,7 +5,7 @@ using Godot;
 
 namespace SMG;
 
-public enum Role { Rifle, Gunner, Marksman, Grenadier, Medic }
+public enum Role { Rifle, Gunner, Marksman, Grenadier, Medic, Flamer }
 
 /// <summary>What a role carries, once for the army and once (My...) for a player inside it. Keep: how near it lets bugs come before it backs away. Speed and health are in here too.</summary>
 public sealed record Gear(string Name, float Hp, float Speed, float Range, float Damage, float Every, float Aim,
@@ -18,6 +18,7 @@ public sealed record Gear(string Name, float Hp, float Speed, float Range, float
         [Role.Marksman] = new("Marksman", 80, 5.4f, 52, 60, 2.4f, 1.3f, 0.85f, 240, 0.03f, 8, 2.1f, 16, 2, 17),
         [Role.Grenadier] = new("Grenadier", 115, 5f, 27, 5, 0.42f, 0.8f, 0.11f, 19, 0.017f, 60, 1.9f, 55, 10, 11),
         [Role.Medic] = new("Medic", 90, 5.7f, 26, 5, 0.42f, 0.82f, 0.075f, 16, 0.014f, 35, 1.3f, 50, 3, 13),
+        [Role.Flamer] = new("Flamer", 150, 5f, 13, 0, 0.09f, 1, 0.055f, 0, 0.02f, 110, 2.6f, 62, 2, 5),
     };
     public static Gear Of(Role r) => all[r];
 }
@@ -29,7 +30,7 @@ public sealed record Gear(string Name, float Hp, float Speed, float Range, float
 /// </summary>
 public sealed class Soldier
 {
-    public static readonly string[] Looks = { "rifle", "rifle_b", "gunner", "marksman", "grenadier", "medic" };
+    public static readonly string[] Looks = { "rifle", "rifle_b", "gunner", "marksman", "grenadier", "medic", "flamer" };
     public const float Rate = 20f;
     public ArrayMesh Near = null!, Far = null!;
     public readonly Dictionary<string, (int Row, int Count, float Length)> Clips = new();

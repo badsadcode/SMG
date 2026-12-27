@@ -11,7 +11,7 @@ namespace SMG;
 public sealed partial class Battle
 {
     /// <summary>How far somebody on guard goes from where it was sent, how far away it hears a fight, and how far panic carries it.</summary>
-    public const float Leash = 15f, Hearing = 38f, Flight = 26f; const float VaultTime = 0.85f;
+    public const float Leash = 7f, Hearing = 24f, Flight = 13f, Cheer = 1.35f; const float VaultTime = 0.85f;
 
     /// <summary>Everybody who got the same order: one way for all, how far they are on average, and where they last met bugs.</summary>
     public sealed class March { public Paths.Field Way = null!; public Vector3 Contact; public float Till, Left; public int Count; internal float Sum; }
@@ -27,6 +27,7 @@ public sealed partial class Battle
             if (s.Bounces || s.Wait > 0.4f || s.Speed.Y > 0) continue;
             float high = s.Pos.Y - Ground.Height(s.Pos.X, s.Pos.Z), t = (s.Speed.Y + MathF.Sqrt(s.Speed.Y * s.Speed.Y + 28 * MathF.Max(0, high))) / 14f; if (t < 1.3f) danger.Add((s.Pos + s.Speed * t, s.Size * (s.Glob ? 1 : 0.8f) + 0.9f));
         }
+        foreach (var f in Blazes) if (f.Bug) danger.Add((f.Pos, f.Size + 0.5f));
         alarms.RemoveAll(a => a.Till < Time);
         if ((plan -= dt) > 0) return;
         plan = 0.5f; foreach (var m in marches) { m.Sum = 0; m.Count = 0; }
@@ -51,15 +52,19 @@ public sealed partial class Battle
         if (u.Think <= 0)
         {
             u.Think = 0.3f; if (u.Order != Order.Attack) u.Target = Choose(u, gear); Report(u);
+            if (u.Role == Role.Flamer) u.Prey = u.Order is Order.Advance or Order.Guard ? Nearest(u.Pos, Eye(u), 24, true) : null;
             u.Threat = Nearest(u.Pos, Eye(u), gear.Keep + 4, true); if (u.Threat?.Kind == Kind.Nest) u.Threat = null;
             u.Direct = u.March == null || Flat(u.Goal - u.Pos).Length() is var g && (g < 5 || g < 45 && Paths.Straight(u.Pos, u.Goal));
         }
         if (u.Order != Order.Hold && u.Variety > 0.25f) foreach (var (at, reach) in danger) if (Flat(u.Pos - at) is var off && off.Length() < reach) return (off.LengthSquared() > 0.01f ? off.Normalized() : new Basis(Vector3.Up, u.Yaw).X) * u.Speed * 1.15f; // the quick ones see it coming
 
+        if (u.Cover is { Crew: true, Manned: true } gun && u.Threat is not { Alive: true }) { Face(u, new Vector3(MathF.Sin(gun.Site.Aim), 0, MathF.Cos(gun.Site.Aim)), 0.15f); return Vector3.Zero; } // busy with the gun until something comes too near
+
         bool inRange = u.Target != null && Flat(u.Target.Pos - u.Pos).Length() < gear.Range + u.Target.Radius && (u.Order != Order.Attack || Sees(u, u.Target));
         if (u.Order == Order.Attack && u.Target != null && !inRange) return Walk(u, u.Target.Pos, u.Speed);
-        if (inRange && u.Order != Order.Run) { Engage(u, gear); return u.Order == Order.Hold ? Vector3.Zero : KeepAway(u, gear); }
+        if (inRange && u.Order != Order.Run) { Engage(u, gear); return u.Order == Order.Hold || u.Inspired ? Vector3.Zero : KeepAway(u, gear); }
 
+        if (u.Role == Role.Flamer && u.Cover == null && u.Order is Order.Advance or Order.Guard && u.Prey is { Alive: true } prey && (u.Order == Order.Advance || Flat(u.Pos + Flat(prey.Pos - u.Pos).Normalized() - u.Post).Length() < Leash)) return Walk(u, prey.Pos, u.Speed); // close enough to run in and burn it
         switch (u.Order)
         {
             case Order.Advance or Order.Run:
@@ -68,7 +73,7 @@ public sealed partial class Battle
                 if (u.Order == Order.Advance && u.March is { } m)
                 {
                     // friends have met bugs: help them instead of walking on past
-                    if (m.Till > Time && Flat(m.Contact - u.Pos) is var there && there.Length() is var far && far < Hearing + 12) return far < 13 ? Vector3.Zero : Walk(u, m.Contact, u.Speed);
+                    if (m.Till > Time && Flat(m.Contact - u.Pos) is var there && there.Length() is var far && far < Hearing) return far < (u.Role == Role.Flamer ? 24 : 13) ? Vector3.Zero : Walk(u, m.Contact, u.Speed);
                     if (m.Count > 5 && m.Way.Left(u.Pos) < m.Left - 9) return Along(u) * u.Speed * 0.5f; // too far in front
                 }
                 return Along(u) * u.Speed;
@@ -91,7 +96,7 @@ public sealed partial class Battle
             }
         }
         Vector3 place = u.Cover?.Spot ?? u.Post, back = Flat(place - u.Pos); float off = back.Length();
-        if (off < (u.Moving > 0.2f ? 0.5f : 1.6f)) { u.Stuck = 0; if (u.Cover is { } c) Face(u, c.Site.Turn.Z, 0.08f); return Vector3.Zero; }
+        if (off < (u.Moving > 0.2f ? 0.5f : 1.6f)) { u.Stuck = 0; if (u.Cover is { } c) Face(u, c.Site.Turn.Z, 0.08f); else if (u.Facing is { } look) u.Yaw = Mathf.LerpAngle(u.Yaw, look, 0.08f); return Vector3.Zero; }
         u.Stuck = u.Pos.DistanceTo(u.Last) < u.Speed * dt * 0.3f ? u.Stuck + dt : 0; u.Last = u.Pos; if (u.Stuck > 2) { u.Stuck = 0; if (u.Cover != null) u.Leave(); u.Post = u.Pos; }
         return Walk(u, place, u.Speed * 0.8f);
     }
@@ -100,7 +105,8 @@ public sealed partial class Battle
     Vector3 KeepAway(Unit u, Gear gear)
     {
         if (u.Threat is not { Alive: true } t || (u.Trenched || u.Kneel) && u.Hp > u.MaxHp * 0.35f) return Vector3.Zero;
-        Vector3 off = Flat(u.Pos - t.Pos); float d = off.Length() - t.Radius, keep = gear.Keep * (u.Hp < u.MaxHp * 0.4f ? 1.5f : 1); if (d > keep + (u.Moving > 0.2f ? 2 : 0) || d < 0.1f) return Vector3.Zero;
+        Vector3 off = Flat(u.Pos - t.Pos); if (u.Order != Order.Guard && t.Kind != Kind.Brute) return Vector3.Zero; // sent forward means forward: only a brute is worth a step back
+        float d = off.Length() - t.Radius, keep = gear.Keep * (u.Hp < u.MaxHp * 0.4f ? 1 : 0.7f); if (d > keep + (u.Moving > 0.2f ? 2 : 0) || d < 0.1f) return Vector3.Zero;
         Vector3 way = off.Normalized(); if (u.Order == Order.Guard && Flat(u.Pos + way * 2 - u.Post).Length() > Leash) return Vector3.Zero;
         u.Backing = true; return way * u.Speed * 0.62f;
     }
@@ -109,7 +115,8 @@ public sealed partial class Battle
     {
         Face(u, u.Target!.Pos - u.Pos, 0.2f); if (u.Cooldown > 0) return;
         u.Cooldown = gear.Every * (0.82f + rng.NextSingle() * 0.36f); u.Fired = 0; float far = u.Pos.DistanceTo(u.Target.Pos);
-        bool hit = rng.NextSingle() < gear.Aim - far * 0.011f - (u.Moving > 0.3f ? 0.12f : 0) || u.Target.Kind != Kind.Skitter;
+        if (u.Role == Role.Flamer) { Vector3 tip = Muzzle(u); Spray(tip, u.Target.Middle + Vector3.Up * 0.2f - tip, gear.Range + 1, Touch, false); return; }
+        bool hit = rng.NextSingle() < gear.Aim - far * 0.011f - (u.Moving > 0.3f ? 0.12f : 0) + (u.Inspired ? 0.12f : 0) || u.Target.Kind != Kind.Skitter;
         Vector3 aim = u.Target.Middle + (hit ? Vector3.Zero : new Vector3(rng.NextSingle() - 0.5f, rng.NextSingle() - 0.3f, rng.NextSingle() - 0.5f) * 2.5f);
         Shots.Add(new Shot(Muzzle(u), aim, false)); if (hit) Hurt(u.Target, gear.Damage, aim - u.Pos);
         if (u.Role == Role.Grenadier && u.Lob <= 0 && far is > 9f and < 26f) { u.Lob = 1; if (Company(u.Target.Pos, 4.5f) >= 4) { u.Lob = 8f + rng.NextSingle() * 3f; Lob(u, u.Target.Pos); } }
@@ -165,12 +172,13 @@ public sealed partial class Battle
         foreach (var u in Units)
         {
             if (u.Bug || !u.Alive || u.Possessed || Flat(u.Pos - dead.Pos).Length() is var d && d > 11) continue;
-            float loss = u.Squad >= 0 && u.Squad == dead.Squad ? 0.2f : 0.12f; if (u.Trenched || u.Kneel) loss *= 0.6f; if (u.Order == Order.Hold) loss *= 0.6f; if (Led(u)) loss *= 0.4f;
+            float loss = u.Squad >= 0 && u.Squad == dead.Squad ? 0.13f : 0.06f; if (u.Inspired) continue; if (u.Trenched || u.Kneel) loss *= 0.6f; if (u.Order == Order.Hold) loss *= 0.6f;
             u.Nerve = MathF.Max(0, u.Nerve - loss); u.Shaken = 0;
         }
     }
 
-    bool Led(Unit u) => Hero is { Alive: true } h && h.Pos.DistanceSquaredTo(u.Pos) < 225;
+    /// <summary>A player among them: everybody close by, and the whole squad a bit further off. They stand, shoot faster and hit more often.</summary>
+    bool Led(Unit u) => Hero is { Alive: true } h && u != h && h.Pos.DistanceSquaredTo(u.Pos) is var d && (d < 22 * 22 || u.Squad >= 0 && u.Squad == h.Squad && d < 50 * 50);
     /// <summary>The trooper a player is in, if any.</summary>
     public Unit? Hero { get { foreach (var u in heroes) if (u.Possessed) return u; return null; } }
     readonly List<Unit> heroes = new();
@@ -178,9 +186,11 @@ public sealed partial class Battle
 
     void Courage(Unit u, float dt)
     {
-        u.Shaken += dt; if (u.Shaken > 2) u.Nerve = MathF.Min(1, u.Nerve + dt * (Led(u) ? 0.25f : u.Panic ? 0.13f : 0.07f));
-        if (!u.Panic && !u.Possessed && u.Nerve < 0.08f + u.Variety * 0.22f) { u.Panic = true; u.Broke = u.Pos; u.Leave(); }
-        else if (u.Panic && u.Nerve > 0.6f) { u.Panic = false; u.Think = 0; }
+        u.Steady = MathF.Max(0, u.Steady - dt); u.Spirit = Led(u) ? 5 : MathF.Max(0, u.Spirit - dt);
+        if (Boost > 0 || u.Inspired) { u.Nerve = 1; if (u.Panic) { u.Panic = false; u.Think = 0; } return; }
+        u.Shaken += dt; if (u.Shaken > 1.5f || u.Panic) u.Nerve = MathF.Min(1, u.Nerve + dt * (u.Panic ? 0.16f : 0.12f));
+        if (!u.Panic && !u.Possessed && u.Steady <= 0 && u.Nerve < 0.03f + u.Variety * 0.1f) { u.Panic = true; u.Broke = u.Pos; u.Leave(); }
+        else if (u.Panic && u.Nerve > 0.5f) { u.Panic = false; u.Steady = 8; u.Think = 0; }
     }
 
     /// <summary>Away from the bugs, but not further than Flight from where nerve broke. Then it waits until it dares to go back.</summary>
@@ -200,4 +210,6 @@ public sealed partial class Battle
 /// <summary>A jump over something low: from here, over there, to here.</summary>
 public sealed record Leap(Vector3 From, Vector3 Over, Vector3 To);
 /// <summary>A place behind sandbags or in a trench, and who has it.</summary>
-public sealed class Cover { public Site Site = null!; public Vector3 Spot; public Unit? Who; }
+public sealed class Cover { public Site Site = null!; public Vector3 Spot; public Unit? Who;
+    /// <summary>Not a place to hide but one to serve a turret or a mortar from.</summary>
+    public bool Crew; public bool Manned => Who is { Alive: true, Possessed: false, Moving: < 0.2f } w && w.Cover == this && Battle.Flat(w.Pos - Spot).Length() < 1.7f; }
