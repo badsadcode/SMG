@@ -65,6 +65,10 @@ figure{margin:0}figcaption{font-size:14.5px;color:var(--soft);margin-top:10px;ma
 .oops ul{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:30px 44px}
 .oops h3{margin-bottom:6px}.oops p{max-width:44ch}
 
+.wispr{padding-block:clamp(56px,8vw,100px)}.wispr .two{margin-top:26px}
+.wispr dl{margin:0;display:grid;gap:12px}.wispr dl div{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:baseline}
+@media(max-width:760px){.wispr dt::before,.wispr dd::before{display:block}}
+.wispr dt{font-size:19px;color:var(--soft)}.wispr dt::before{content:"Said: ";font-size:14.5px}.wispr dd::before{content:"Heard: ";font:14.5px var(--text);color:var(--soft)}.wispr dd{margin:0;font:400 27px/1.1 var(--title);color:var(--ivory)}
 .four{padding-block:clamp(56px,8vw,100px);background:var(--deep)}
 .four p{margin-top:12px}
 .pick{border:0;margin:26px 0 0;padding:0}.pick legend{position:absolute;clip-path:inset(50%)}
@@ -115,7 +119,7 @@ header .in{padding-top:200px}}
 </div></section>
 
 <article id="idea"><div class="in">
-<div class="top"><time datetime="21:09">21:09</time><h2>Somebody says “alien bugs”</h2></div>
+<div class="top"><time datetime="21:09">21:09</time><h2>An idea with alien bugs in it</h2></div>
 <div class="two"><div>
 <p>The plan for the evening was simple: no plan. The viewers would choose the game, and we would build it while they watched.</p>
 <p>Mr. Kendachi was ready first. Two armies on one big battlefield, soldiers from the future against alien bugs. You command it from above, like an old strategy game. Then you double-click one tiny soldier, and suddenly you are <em>that soldier</em>, looking down a barrel at the thing you just sent them to fight.</p>
@@ -131,20 +135,20 @@ header .in{padding-top:200px}}
 <p>Sound took a few tries. Our first explosions sounded like gunshots, so back they went. The falling mortar shell whistled like something out of a cartoon, so we wanted to replace that too. Mr. Kendachi loved it. The cartoon whistle stayed, and it is still in the game.</p>
 </div><figure><img class="cut" src="img/first-bugs.jpg" width="1280" height="720" loading="lazy" alt="First person view: a crowd of teal bugs with glowing amber sacs right in front of the rifle"><figcaption>Version 0.1.0, seconds before the words “Trooper lost. Pick another one.”</figcaption></figure></div>
 <ul class="calls">
-<li class="cut"><b>Mr. Kendachi</b><i>Explosions, but good ones</i><span>Fire, smoke, sparks, flying dirt, a shockwave, and a hole in the ground afterwards.</span></li>
-<li class="cut"><b>Serena</b><i>Bugs that attack from far away</i><span>The message arrived as “a box with a range attack”. We took a guess. The Slinger now throws green acid over your walls.</span></li>
+<li class="cut"><b>Mr. Kendachi</b><i>Explosions that look good</i><span>Fire, smoke, sparks, flying dirt, a shockwave, and a hole in the ground afterwards.</span></li>
+<li class="cut"><b>Serena</b><i>Bugs that attack from far away</i><span>Uncle Wispr delivered this one as a box. We took a guess. The Slinger now throws green acid over your walls.</span></li>
 </ul>
 </div></article>
 
 <article id="two"><div class="in">
 <div class="top"><time datetime="22:25">22:25</time><h2>Everything can fall down</h2></div>
 <div class="two"><div>
-<p>The battlefield was a bit empty, so we filled it with rocks and the ruins of something very old. Serena looked at the ruins and asked the obvious question: can we break them?</p>
+<p>The battlefield was a bit empty, so we filled it with rocks and the ruins of something very old. Serena looked at the ruins and had the obvious idea: people should be able to break them.</p>
 <p>Now a shell cracks a stone arch into pieces, and whatever was resting on it comes down as well. The stones tumble, bounce and lie where they land.</p>
 <p>The soldiers got proper roles, from the medic to the marksman. Dead bugs started to leave salvage, and salvage buys trenches, sandbags, barriers and turrets. And Mr. Dunstan, who clearly has commanded something before, brought order into the crowd.</p>
 </div><figure><img class="cut" src="img/collapse.jpg" width="1280" height="709" loading="lazy" alt="A stone ring breaks apart in an explosion"><figcaption>Several thousand years old. Lasted about an hour with us.</figcaption></figure></div>
 <ul class="calls">
-<li class="cut"><b>Serena</b><i>Let us destroy the buildings</i><span>Every ruin is a pile of separate stones that hold each other up, until they don’t.</span></li>
+<li class="cut"><b>Serena</b><i>Buildings you can destroy</i><span>Every ruin is a pile of separate stones that hold each other up, until they don’t.</span></li>
 <li class="cut"><b>Mr. Dunstan</b><i>Squads with numbers</i><span>Press 1 to 9 to pick a squad. A card shows how many are left, and how bad it is.</span></li>
 <li class="cut"><b>Mr. Kendachi</b><i>Mortars in first person</i><span>Look at a place you dislike. Press X.</span></li>
 </ul>
@@ -158,9 +162,9 @@ header .in{padding-top:200px}}
 <p>Then Serena suggested morale. If too many friends fall, a trooper can lose their nerve and run. It made the battles feel alive. It also came back to bite us an hour later.</p>
 </div><figure><img class="cut" src="img/vault.jpg" width="960" height="564" loading="lazy" alt="Two troopers climbing over a wall of sandbags"><figcaption>Before this version, they walked all the way around.</figcaption></figure></div>
 <ul class="calls">
-<li class="cut"><b>Mr. Dunstan</b><i>They never stop coming</i><span>Now they do, for about 24 seconds. Use them.</span></li>
-<li class="cut"><b>Mr. Insomniac</b><i>Keep away from the enemy</i><span>Troopers step back from what gets too close, and keep shooting.</span></li>
-<li class="cut"><b>Serena</b><i>Give them morale</i><span>Troopers can be afraid. They can also be brave again.</span></li>
+<li class="cut"><b>Mr. Dunstan</b><i>A break between the waves</i><span>About 24 seconds of quiet. Use them.</span></li>
+<li class="cut"><b>Mr. Insomniac</b><i>Troopers that keep their distance</i><span>Troopers step back from what gets too close, and keep shooting.</span></li>
+<li class="cut"><b>Serena</b><i>Morale for the troopers</i><span>Troopers can be afraid. They can also be brave again.</span></li>
 </ul>
 </div></article>
 
@@ -175,7 +179,7 @@ header .in{padding-top:200px}}
 <ul class="calls">
 <li class="cut"><b>Serena and Mr. Dunstan</b><i>Drop zones and airdrops</i><span>Three zones. Call troops, supplies, or Overdrive for the whole army.</span></li>
 <li class="cut"><b>Mr. Kendachi</b><i>Flamethrowers for both sides</i><span>Done, and we are a little sorry.</span></li>
-<li class="cut"><b>Mr. Dunstan</b><i>Let them use what we build</i><span>Troopers take cover behind sandbags and run the turrets and mortars.</span></li>
+<li class="cut"><b>Mr. Dunstan</b><i>Troops that use what we build</i><span>Troopers take cover behind sandbags and run the turrets and mortars.</span></li>
 </ul>
 </div></article>
 
@@ -186,9 +190,22 @@ header .in{padding-top:200px}}
 <li><h3>The army that ran away</h3><p>With morale turned up too high, the troopers spent more time fleeing than listening. Today an order from you ends any panic on the spot.</p></li>
 <li><h3>The indestructible nest</h3><p>Mr. Dunstan fought all the way to a nest and decided it could not be destroyed. It could. It just never looked hurt. Now it burns, and a bar shows how much is left.</p></li>
 <li><h3>The mortar laser</h3><p>The first shell from the new mortar was drawn five times too long, and looked like a laser from a space station.</p></li>
-<li><h3>Teal paint</h3><p>“Glowing and gooey alien blood” first came out as spilled wall paint. It took three tries to make it properly disgusting.</p></li>
+<li><h3>Teal paint</h3><p>The glowing, gooey alien blood first came out as spilled wall paint. It took three tries to make it properly disgusting.</p></li>
 <li><h3>Sorry, Mr. Kendachi</h3><p>We spelled the name of the person who had the idea wrong. In the release notes. Twice.</p></li>
 </ul>
+</div></section>
+
+<section class="wispr"><div class="in">
+<h2>All messages passed through Uncle Wispr</h2>
+<div class="two"><div>
+<p>Tom talks to Sage through a voice-to-text program called Wispr Flow. In the studio it is known as Uncle Wispr, because it works like an old uncle with a bronze trumpet in his ear: he barely hears anything, and always hears something else.</p>
+<p>So nothing on this page is an exact quote. The viewers spoke, Tom passed it on, Uncle Wispr did his best, and Sage built whatever came out at the other end. If your idea looks a little different here, blame the trumpet.</p>
+</div><dl>
+<div><dt>Bug</dt><dd>Box</dd></div>
+<div><dt>Sci-fi army</dt><dd>Cypher army</dd></div>
+<div><dt>Mr. Kendachi</dt><dd>Mr. Kandachi</dd></div>
+<div><dt>Mr. Sage</dt><dd>Mr. Scythe</dd></div>
+</dl></div>
 </div></section>
 
 <section class="four"><div class="in">
@@ -213,6 +230,7 @@ header .in{padding-top:200px}}
 <div><dt>Mr. Dunstan</dt><dd>Squads, quiet between the waves, airdrops, crewed guns, and the most honest reports from the front.</dd></div>
 <div><dt>Mr. Insomniac</dt><dd>Troopers that keep their distance.</dd></div>
 <div><dt>Tom</dt><dd>Host, director, first tester, and the ears that approved every sound. Founder of Bad Ideas Works.</dd></div>
+<div><dt>Uncle Wispr</dt><dd>Communications. Heard almost everything, and understood some of it.</dd></div>
 <div><dt>Sage</dt><dd>An AI, and Tom’s programming partner. Wrote the code while everybody else had the ideas.</dd></div>
 </dl>
 <p class="tools">Spark drew the interface and the logo. Soldiers, rocks, guns, sounds and the ship came out of the studio’s own generators: AvatarLab, BadRocks, NoorArmory, BadSFX and BadMotors. Hills, ruins, plants and bugs are grown by the game itself.</p>
