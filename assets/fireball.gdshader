@@ -3,6 +3,7 @@ render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, blend_p
 // A fire that cools into smoke, marched through 3D noise inside a unit sphere. Drawn on a 2 x 2 x 2 box.
 uniform sampler3D noise : repeat_enable, filter_linear;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest;
+uniform int steps = 30;
 uniform vec3 sun = vec3(0.6, 0.4, 0.6);
 instance uniform float age = 1.0; // 0..1 over its whole life
 instance uniform float seed = 0.0;
@@ -37,12 +38,11 @@ void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float near = max(0.0, -b - h), far = min(-b + h, length(v.xyz / v.w) / size);
 	if (far <= near) discard;
-	const int STEPS = 30;
-	float step_size = (far - near) / float(STEPS);
+	float step_size = (far - near) / float(steps);
 	float t = near + step_size * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))) + TIME * 7.0);
 	vec3 light = vec3(0.0);
 	float through = 1.0;
-	for (int i = 0; i < STEPS; i++) {
+	for (int i = 0; i < steps; i++) {
 		vec3 p = eye + dir * t;
 		float heat, other, d = thick(p, heat);
 		if (d > 0.01) {

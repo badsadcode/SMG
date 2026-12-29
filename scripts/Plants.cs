@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace SMG;
@@ -8,7 +9,9 @@ namespace SMG;
 public partial class Plants : Node3D
 {
     readonly List<(MultiMesh Kind, int Index, Vector3 At)> all = new();
-    public int Standing => all.Count;
+    public int Standing => all.Count; readonly List<MultiMeshInstance3D> beds = new();
+    /// <summary>They are listed clump by clump, so fewer plants means fewer clumps.</summary>
+    public void Show(float share) { foreach (var b in beds) { b.Visible = share > 0; b.Multimesh.VisibleInstanceCount = (int)MathF.Round(b.Multimesh.InstanceCount * share); } }
 
     public Plants() { }
     public Plants(Terrain t, int seed)
@@ -25,11 +28,12 @@ public partial class Plants : Node3D
                 spots[kind].Add(new Transform3D(new Basis(Vector3.Up, r.NextSingle() * Mathf.Tau).Scaled(Vector3.One * (0.6f + r.NextSingle() * 0.7f)), p));
             }
         }
-        for (int k = 0; k < 3; k++)
+        // one bed for each square of the field, so whatever is out of sight or far from a light is not drawn
+        for (int k = 0; k < 3; k++) foreach (var square in spots[k].GroupBy(s => ((int)MathF.Floor(s.Origin.X / 60), (int)MathF.Floor(s.Origin.Z / 60))))
         {
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = kinds[k], InstanceCount = spots[k].Count };
-            for (int i = 0; i < spots[k].Count; i++) { mm.SetInstanceTransform(i, spots[k][i]); all.Add((mm, i, spots[k][i].Origin)); }
-            AddChild(new MultiMeshInstance3D { Multimesh = mm });
+            var here = square.ToList(); var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = kinds[k], InstanceCount = here.Count };
+            for (int i = 0; i < here.Count; i++) { mm.SetInstanceTransform(i, here[i]); all.Add((mm, i, here[i].Origin)); }
+            var bed = new MultiMeshInstance3D { Multimesh = mm }; beds.Add(bed); AddChild(bed);
         }
     }
 

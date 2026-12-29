@@ -88,6 +88,7 @@ public partial class Blood : Node3D
     /// <summary>One wound. Way is where the hit pushed; a last hit bursts.</summary>
     public void Spill(Bleed b, bool near)
     {
+        if (Settings.Gore.Index == 0) return;
         int k = Sort(b.Who.Kind); Vector3 way = Battle.Flat(b.Way); way = way.LengthSquared() > 0.001f ? way.Normalized() : new Basis(Vector3.Up, GD.Randf() * 6.28f).Z; float turn = MathF.Atan2(way.Z, way.X), big = b.Who.Kind switch { Kind.Trooper => 0.95f, Kind.Skitter => 1f, Kind.Slinger => 1.25f, Kind.Brute => 3f, _ => 5f }; var ink = Inks[k];
         Vector3 At(float a, float d) => b.Who.Pos + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * d;
         if (b.Last)

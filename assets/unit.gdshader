@@ -3,6 +3,7 @@ shader_type spatial;
 uniform float stride = 0.3;
 uniform float lift = 0.16;
 uniform float shine = 0.0;
+uniform vec3 home = vec3(0.0); // where a loose limb was on the body
 varying vec4 look;
 varying vec3 spot;
 varying float dead;
@@ -16,7 +17,7 @@ void vertex() {
 	VERTEX.y *= 1.0 - 0.4 * UV.y * min(INSTANCE_CUSTOM.w, 1.0) * shine;
 	look = vec4(UV2, INSTANCE_CUSTOM.z, 0.0);
 	dead = INSTANCE_CUSTOM.w;
-	spot = VERTEX;
+	spot = VERTEX + home;
 }
 
 float grain(vec3 p) {
@@ -36,5 +37,5 @@ void fragment() {
 	float burnt = clamp(dead - 1.0, 0.0, 1.0); ALBEDO *= mix(1.0, mix(0.06, 0.3, worn), burnt);
 	ROUGHNESS = clamp(look.y + (worn - 0.5) * 0.3 + mud * 0.4, 0.1, 1.0);
 	METALLIC = shine * 0.35 * (1.0 - mud);
-	EMISSION = c * look.x * (1.0 - min(dead, 1.0) * 0.96) + vec3(1.0, 0.75, 0.5) * look.z * 0.05 * (1.0 - min(dead, 1.0)) + vec3(1.0, 0.2, 0.02) * burnt * smoothstep(0.68, 0.8, worn) * 0.9;
+	EMISSION = c * look.x * (1.0 - min(dead, 1.0) * 0.96) + vec3(1.0, 0.62, 0.36) * look.z * (0.12 + 0.6 * rim) * (1.0 - min(dead, 1.0)) + vec3(1.0, 0.2, 0.02) * burnt * smoothstep(0.68, 0.8, worn) * 0.9;
 }

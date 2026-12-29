@@ -68,7 +68,7 @@ public partial class Hud : Control
         var b = Game.Battle; Vector2 z = GetViewportRect().Size; bool inside = Game.Player != null;
         Frame("panel_frame", 64, new Rect2(8, 8, 292, inside ? 116 : 218));
         Text(new(28, 46), $"{b.Troopers}", 24, Cyan); Text(new(78, 45), "troopers", 15, Dim); Icon("salvage", new(178, 24), 28, Amber); Text(new(212, 46), $"{b.Works.Salvage}", 24, Amber);
-        Text(new(28, 74), $"Bugs {b.Bugs}     Nests {b.Nests}", 16, Ink); Text(new(200, 74), b.Quiet > 0 ? $"Quiet {MathF.Ceiling(b.Quiet):0} s" : $"Wave {b.Wave}", 16, b.Quiet > 0 ? Cyan : Amber); Text(new(28, 98), $"Kills {b.Kills}     {Engine.GetFramesPerSecond():0} fps", 14, Dim);
+        Text(new(28, 74), $"Bugs {b.Bugs}     Nests {b.Nests}", 16, Ink); Text(new(200, 74), b.Quiet > 0 ? $"Quiet {MathF.Ceiling(b.Quiet):0} s" : $"Wave {b.Wave}", 16, b.Quiet > 0 ? Cyan : Amber); Text(new(28, 98), Game.Filming || !Settings.ShowFps.On ? $"Kills {b.Kills}" : $"Kills {b.Kills}     {Engine.GetFramesPerSecond():0} fps", 14, Dim);
         Nests(b); Zones(b, z, inside);
         if (inside) Inside(b, z, Game.Player!); else Above(b, z);
         if (Intro > 0) { float a = Mathf.Clamp(Intro, 0, 1); DrawTextureRect(Art("logo"), new Rect2(z.X / 2 - 320, z.Y * 0.2f, 640, 240), false, new Color(1, 1, 1, a)); }
@@ -120,7 +120,8 @@ public partial class Hud : Control
             float r = z.Y * 0.44f; DrawArc(c, r + 1000, 0, Mathf.Tau, 96, Colors.Black, 2000); DrawArc(c, r, 0, Mathf.Tau, 96, Ivory * 0.4f, 5); foreach (var d in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right }) { DrawLine(c + d * r, c + d * r * 0.35f, Colors.Black, 4); DrawLine(c + d * r * 0.35f, c + d * 7, new Color(0, 0, 0, 0.8f), 1.5f); } DrawCircle(c, 2, Cyan);
         }
         else { float s = 32 + Game.Kick * 520f; DrawTextureRect(Art("crosshair"), new Rect2(c - Vector2.One * s / 2, Vector2.One * s), false); }
-        if (Game.HitMark > 0) foreach (var d in new[] { new Vector2(1, 1), new(1, -1), new(-1, 1), new(-1, -1) }) DrawLine(c + d * 7, c + d * 14, Amber, 2.5f);
+        if (Game.KillMark > 0) { float s = 9 + Game.KillMark * 22; foreach (var d in new[] { new Vector2(1, 1), new(1, -1), new(-1, 1), new(-1, -1) }) DrawLine(c + d * s, c + d * (s + 11), new Color(1f, 0.22f, 0.14f, MathF.Min(1, Game.KillMark * 5)), 4f, true); }
+        else if (Game.HitMark > 0) foreach (var d in new[] { new Vector2(1, 1), new(1, -1), new(-1, 1), new(-1, -1) }) DrawLine(c + d * 7, c + d * 14, Amber, 2.5f);
         // who fights better because the player is here: a small chevron over each head, and how many
         int led = 0; foreach (var u in b.Units) if (!u.Bug && u.Alive && u.Inspired) { led++; if (scope || u.Pos.DistanceTo(p.Pos) is var far && (far > 45 || far < 1.5f) || Game.See(u.Pos + Vector3.Up * 2.35f) is not { } at) continue; float k = Mathf.Clamp(9 - far * 0.13f, 3.5f, 9); DrawPolyline(new[] { at + new Vector2(-k, k * 0.6f), at, at + new Vector2(k, k * 0.6f) }, new Color(Cyan, 0.85f), 2.2f, true); }
         if (led > 0) { Text(new(72, z.Y - 104), $"Inspiring {led} troopers", 17, Cyan); Text(new(72, z.Y - 86), "They stand their ground, shoot faster and hit more", 13, Dim); }
@@ -132,7 +133,7 @@ public partial class Hud : Control
         float full = p.Hp / p.MaxHp; var bar = new Rect2(72, z.Y - 44, 256, 24); DrawTextureRectRegion(Art("bar_fill"), new Rect2(bar.Position, new Vector2(256 * full, 24)), new Rect2(0, 0, 512 * full, 48), Cyan.Lerp(Amber, Mathf.Clamp(1.4f - full * 2, 0, 1))); DrawTextureRect(Art("bar_frame"), bar, false);
         Text(new(z.X - 224, z.Y - 36), Game.Reload > 0 ? "Reloading" : $"{Game.Rounds} / {Game.Gear.Magazine}", 28, Ink, HorizontalAlignment.Right, 200);
         Icon("grenade", new(z.X - 88, z.Y - 106), 32, Amber); Text(new(z.X - 54, z.Y - 82), $"{Game.Grenades}", 22, Amber); Icon("mortar", new(z.X - 178, z.Y - 106), 32, b.Barrage > 0 ? Dim : Amber); Text(new(z.X - 142, z.Y - 82), b.Barrage > 0 ? $"{b.Barrage:0}" : "X", 22, b.Barrage > 0 ? Dim : Amber);
-        Text(new(0, z.Y - 14), "WASD move   Shift sprint   Space jump   Right mouse aim   G grenade   X mortars at the crosshair   C dropship   R reload   Tab back to command", 14, Dim, HorizontalAlignment.Center, z.X + 90);
+        Text(new(0, z.Y - 14), "WASD move   Shift sprint   Space jump   Right mouse aim   G grenade   X mortars at the crosshair   C dropship   R reload   Tab back to command   Esc menu", 14, Dim, HorizontalAlignment.Center, z.X + 90);
     }
 
     void Above(Battle b, Vector2 z)
@@ -153,7 +154,7 @@ public partial class Hud : Control
         }
         string hint = Game.Tool >= 0 ? Game.Tool == Mortars ? "Left click to fire   Right click to cancel" : "Click to build, or drag for a whole line   1 to 5 choose   Right click to stop" : Game.Picked.Count == 0 ? "Drag to select troopers, or Ctrl+A for all" : $"{Game.Picked.Count} selected";
         Text(new(0, z.Y - 36), hint, 18, Ink, HorizontalAlignment.Center, z.X);
-        Text(new(0, z.Y - 14), "Right click go or attack, drag it to choose where they face   Shift+right click run   H stand fast   B build   C dropship   Double-click or F jump in   WASD, wheel, Q/E camera   1-9 squads   Ctrl+1-9 form one   Space pause   F9 report", 14, Dim, HorizontalAlignment.Center, z.X);
+        Text(new(0, z.Y - 14), "Right click go or attack, drag it to choose where they face   Shift+right click run   H stand fast   B build   C dropship   Double-click or F jump in   WASD, wheel, Q/E camera   1-9 squads   Ctrl+1-9 form one   Space pause   Esc menu", 14, Dim, HorizontalAlignment.Center, z.X);
         if (Game.Paused) Text(new(0, 60), "Paused: orders still work", 26, Ink, HorizontalAlignment.Center, z.X);
     }
 }

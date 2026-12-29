@@ -44,7 +44,7 @@ public partial class FireView : Node3D
             if (u.Kind == Kind.Scorcher && u.Alive && u.Fired < 0.1f && spits.Length > 0 && time - spat > 1.6f) { spat = time; spit.Stream = Sfx.Any(spits); spit.Position = u.Pos; spit.PitchScale = 0.92f + GD.Randf() * 0.16f; spit.Play(); }
             if (u.Possessed || u.Alight <= 0 && !(u.Charred && u.DeadFor < 5)) continue;
             float left = u.Alive ? MathF.Min(1, u.Alight * 1.5f) : 1 - u.DeadFor / 5; int many = u.Kind == Kind.Brute ? 6 : 3; float size = u.Kind == Kind.Brute ? 1.6f : u.Kind == Kind.Nest ? 2.4f : 0.75f;
-            for (int i = 0; i < many; i++) { float a = i * 2.1f + u.Variety * 6; Vector3 at = (u.Alive ? u.Middle : u.Pos + Vector3.Up * 0.35f) + new Vector3(MathF.Sin(a), (i % 3 - 1) * 0.55f, MathF.Cos(a)) * u.Radius * 0.7f; Tongue(at + Vector3.Up * size * 0.35f, Vector3.Up, size, size * 1.7f * left, 1 - left, u.Variety + i * 0.3f, 1, 1); }
+            for (int i = 0; i < many; i++) { float a = i * 2.1f + u.Variety * 6; Vector3 at = (u.Alive ? u.Middle : (u.Lies ?? u.Pos) + Vector3.Up * 0.35f) + new Vector3(MathF.Sin(a), (i % 3 - 1) * 0.55f, MathF.Cos(a)) * u.Radius * 0.7f; Tongue(at + Vector3.Up * size * 0.35f, Vector3.Up, size, size * 1.7f * left, 1 - left, u.Variety + i * 0.3f, 1, 1); }
             Heat(u.Middle, 0.35f * left);
         }
         foreach (var g in b.Gulps)
@@ -54,7 +54,7 @@ public partial class FireView : Node3D
         }
         tongues.VisibleInstanceCount = n;
         hot.Sort((p, q) => (q.Heat / (20 + q.At.DistanceTo(ear))).CompareTo(p.Heat / (20 + p.At.DistanceTo(ear))));
-        for (int i = 0; i < lights.Length; i++) { var l = lights[i]; float want = i < hot.Count ? MathF.Min(4.5f, 1f + hot[i].Heat) * (0.85f + 0.15f * MathF.Sin(time * 31 + i * 2)) : 0; if (i < hot.Count) l.Position = hot[i].At + Vector3.Up * 0.6f; l.LightEnergy = Mathf.Lerp(l.LightEnergy, want, 1 - MathF.Exp(-dt * 12)); l.Visible = l.LightEnergy > 0.03f; }
+        for (int i = 0; i < lights.Length; i++) { var l = lights[i]; float want = i < hot.Count && i < lights.Length * Settings.Lights.Share ? MathF.Min(4.5f, 1f + hot[i].Heat) * (0.85f + 0.15f * MathF.Sin(time * 31 + i * 2)) : 0; if (i < hot.Count) l.Position = hot[i].At + Vector3.Up * 0.6f; l.LightEnergy = Mathf.Lerp(l.LightEnergy, want, 1 - MathF.Exp(-dt * 12)); l.Visible = l.LightEnergy > 0.03f; }
         for (int i = 0; i < roars.Length; i++) { var r = roars[i]; bool on = i < hot.Count && hot[i].Heat > 0.4f; if (on) r.Position = hot[i].At; r.VolumeDb = Mathf.MoveToward(r.VolumeDb, on ? Mathf.LinearToDb(Mathf.Clamp(hot[i].Heat / 4, 0.12f, 1)) - 5 : -60, dt * 160); if (on && !r.Playing) r.Play(GD.Randf() * 0.4f); else if (!on && r.VolumeDb < -50 && r.Playing) r.Stop(); }
     }
 

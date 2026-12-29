@@ -19,7 +19,7 @@ public partial class Explosions : Node3D
     readonly Bang[] bangs = new Bang[16];
     readonly Decal[] scorches = new Decal[110]; readonly float[] embers = new float[110];
     AudioStream[] booms = null!;
-    int next, nextScorch; GpuParticlesCollisionHeightField3D floor = null!; float remap;
+    ShaderMaterial flames = null!; int next, nextScorch; GpuParticlesCollisionHeightField3D floor = null!; float remap;
     /// <summary>0..1, how hard the camera shakes right now.</summary>
     public float Trauma;
 
@@ -27,7 +27,7 @@ public partial class Explosions : Node3D
     {
         var noise = new NoiseTexture3D { Width = 64, Height = 64, Depth = 64, Seamless = true, Noise = new FastNoiseLite { Seed = 9, Frequency = 0.045f, FractalOctaves = 4 } };
         var fire = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/fireball.gdshader") }; fire.SetShaderParameter("noise", noise); fire.SetShaderParameter("sun", World.ToSun);
-        var wave = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shockwave.gdshader") };
+        flames = fire; var wave = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shockwave.gdshader") };
         var box = new BoxMesh { Size = Vector3.One * 2, Material = fire }; var ball = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 48, Rings = 24, Material = wave };
         var soft = new GradientTexture2D { Width = 128, Height = 128, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = Vector2.One * 0.5f, FillTo = new Vector2(1, 0.5f), Gradient = new Gradient { Colors = new[] { Colors.White, new Color(1, 1, 1, 0.45f), new Color(1, 1, 1, 0) }, Offsets = new[] { 0f, 0.45f, 1f } } };
 
@@ -55,12 +55,18 @@ public partial class Explosions : Node3D
         AddChild(floor = new GpuParticlesCollisionHeightField3D { Size = new Vector3(Terrain.Half * 2, 80, Terrain.Half * 2), Resolution = GpuParticlesCollisionHeightField3D.ResolutionEnum.Resolution1024, UpdateMode = GpuParticlesCollisionHeightField3D.UpdateModeEnum.WhenMoved });
     }
 
+    public void Apply()
+    {
+        flames.SetShaderParameter("steps", (int)(30 * Settings.Fireballs.Share)); for (int i = 0; i < bangs.Length; i++) bangs[i].Light.ShadowEnabled = i % 4 == 0 && Settings.BlastShadows.On;
+        for (int i = 0; i < scorches.Length; i++) if (i >= Settings.Scorches.Index) scorches[i].Visible = false;
+    }
+
     public void Burst(Vector3 at, float size, Vector3 ear, bool quiet = false)
     {
         var b = bangs[next++ % bangs.Length]; b.At = at; b.Size = size; b.Age = 0; b.Life = size < 6 ? 1.1f + size * 0.2f : 2.6f + size * 0.28f;
         float reach = size * 1.5f;
         b.Fire.Position = at + Vector3.Up * reach * 0.5f; b.Fire.Scale = Vector3.One * reach; b.Fire.Visible = true; b.Fire.SetInstanceShaderParameter("seed", GD.Randf() * 20f); b.Fire.SetInstanceShaderParameter("age", 0f);
-        b.Wave.Position = at; b.Wave.Visible = true; b.Light.Position = at + Vector3.Up * (0.6f + size * 0.35f); b.Light.OmniRange = size * 6.5f; b.Light.Visible = true;
+        b.Wave.Position = at; b.Wave.Visible = Settings.Shockwaves.On; b.Light.Position = at + Vector3.Up * (0.6f + size * 0.35f); b.Light.OmniRange = size * 6.5f;
         foreach (var p in new[] { b.Sparks, b.Rocks, b.Dust }) { p.Position = at + Vector3.Up * 0.35f; p.Scale = Vector3.One * Mathf.Lerp(0.45f, 1.9f, Mathf.Clamp(size / 14f, 0, 1)); p.Restart(); }
         b.Smoke.Position = at + Vector3.Up * size * 0.4f; b.Smoke.Size = new Vector3(size * 3f, size * 2f, size * 3f); b.Smoke.Visible = true;
         if (quiet) return;
@@ -73,22 +79,23 @@ public partial class Explosions : Node3D
     /// <summary>A burnt mark on the ground, glowing for a while.</summary>
     public void Scorch(Vector3 at, float wide, float hot)
     {
-        int k = nextScorch++ % scorches.Length; var d = scorches[k]; d.Position = at; d.Size = new Vector3(wide, 6, wide); d.Rotation = new Vector3(0, GD.Randf() * Mathf.Tau, 0); d.Visible = true; embers[k] = hot;
+        int most = Settings.Scorches.Index; if (most == 0) return;
+        int k = nextScorch++ % most; var d = scorches[k]; d.Position = at; d.Size = new Vector3(wide, 6, wide); d.Rotation = new Vector3(0, GD.Randf() * Mathf.Tau, 0); d.Visible = true; embers[k] = hot;
     }
 
     public void Tick(float dt)
     {
         Trauma = Math.Max(0, Trauma - dt * 1.15f);
         if (remap > 0 && (remap -= dt) <= 0) floor.Position = new Vector3(0, floor.Position.Y > 0 ? 0 : 0.01f, 0); // a nudge makes it measure the new craters
-        foreach (var b in bangs)
+        for (int i = 0; i < bangs.Length; i++)
         {
-            if (b.Sound >= 0 && (b.Sound -= dt) < 0) b.Voice.Play();
+            var b = bangs[i]; if (b.Sound >= 0 && (b.Sound -= dt) < 0) b.Voice.Play();
             if (b.Age > 20) continue;
             b.Age += dt; float a = b.Age / b.Life;
             b.Fire.Visible = a < 1; if (a < 1) b.Fire.SetInstanceShaderParameter("age", a);
-            float w = b.Age / 0.42f; b.Wave.Visible = w < 1; b.Wave.Scale = Vector3.One * (0.3f + b.Size * 2.6f * (1 - MathF.Pow(1 - Math.Min(w, 1), 2.2f))); b.Wave.SetInstanceShaderParameter("strength", Math.Max(0, 1 - w));
-            float glow = MathF.Exp(-b.Age * 9f) * 18f + MathF.Exp(-b.Age * 2.6f) * 3f * (0.8f + 0.2f * MathF.Sin(b.Age * 47f)); b.Light.LightEnergy = glow; b.Light.Visible = b.Age < 1.8f;
-            float mist = Math.Min(b.Age / 0.8f, 1) * Math.Max(0, 1 - b.Age / 11f); b.Mist.Density = 0.16f * mist; b.Smoke.Visible = b.Age < 11f; b.Smoke.Position += new Vector3(0.5f, 0.12f, 0.15f) * dt;
+            float w = b.Age / 0.42f; b.Wave.Visible = w < 1 && Settings.Shockwaves.On; b.Wave.Scale = Vector3.One * (0.3f + b.Size * 2.6f * (1 - MathF.Pow(1 - Math.Min(w, 1), 2.2f))); b.Wave.SetInstanceShaderParameter("strength", Math.Max(0, 1 - w));
+            float glow = MathF.Exp(-b.Age * 9f) * 18f + MathF.Exp(-b.Age * 2.6f) * 3f * (0.8f + 0.2f * MathF.Sin(b.Age * 47f)); b.Light.LightEnergy = glow; b.Light.Visible = b.Age < 1.8f && i < bangs.Length * Settings.Lights.Share;
+            float mist = Math.Min(b.Age / 0.8f, 1) * Math.Max(0, 1 - b.Age / 11f); b.Mist.Density = 0.16f * mist; b.Smoke.Visible = b.Age < 11f && Settings.Fog.Index > 0; b.Smoke.Position += new Vector3(0.5f, 0.12f, 0.15f) * dt;
         }
         for (int i = 0; i < scorches.Length; i++) if (embers[i] > 0) { embers[i] = Math.Max(0, embers[i] - dt * 0.11f); scorches[i].EmissionEnergy = embers[i] * embers[i] * 5f; }
     }

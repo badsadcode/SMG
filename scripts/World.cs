@@ -12,7 +12,7 @@ public partial class World : Node3D
     public static readonly Vector3 ToSun = Basis.FromEuler(SunTurn * Mathf.Pi / 180f).Z;
     const int Patch = 30, Across = (Terrain.Size - 1) / Patch;
     readonly Terrain land = null!; readonly ShaderMaterial ground = null!; readonly Plants plants = null!; public readonly RuinView Ruins = null!;
-    readonly MeshInstance3D[] patches = new MeshInstance3D[Across * Across]; readonly HashSet<int> stale = new(); static readonly int[] weave = Weave();
+    readonly MeshInstance3D[] patches = new MeshInstance3D[Across * Across]; readonly Godot.Environment air = null!; readonly DirectionalLight3D sun = null!; readonly HashSet<int> stale = new(); static readonly int[] weave = Weave();
 
     public World() { }
     public World(Terrain t)
@@ -27,7 +27,7 @@ public partial class World : Node3D
         foreach (var r in t.Rocks) { var rock = GD.Load<PackedScene>($"res://assets/rocks/{r.Model}.glb").Instantiate<Node3D>(); rock.Transform = new Transform3D(new Basis(Vector3.Up, r.Turn).Scaled(Vector3.One * r.Scale), r.Pos); AddChild(rock); }
         AddChild(Ruins = new RuinView(t, noise, bumps));
 
-        AddChild(new DirectionalLight3D
+        AddChild(sun = new DirectionalLight3D
         {
             RotationDegrees = SunTurn, LightColor = new Color(1f, 0.84f, 0.66f), LightEnergy = 2.7f, LightAngularDistance = 0.6f, LightVolumetricFogEnergy = 1.6f,
             ShadowEnabled = true, ShadowBlur = 1.2f, DirectionalShadowMaxDistance = 190f, DirectionalShadowBlendSplits = true,
@@ -35,7 +35,7 @@ public partial class World : Node3D
         var sky = new ProceduralSkyMaterial { SkyTopColor = new Color(0.07f, 0.17f, 0.3f), SkyHorizonColor = new Color(0.62f, 0.58f, 0.55f), GroundHorizonColor = new Color(0.36f, 0.38f, 0.4f), GroundBottomColor = new Color(0.07f, 0.06f, 0.07f), SkyCurve = 0.11f, SunAngleMax = 14f, SunCurve = 0.08f };
         AddChild(new WorldEnvironment
         {
-            Environment = new Godot.Environment
+            Environment = air = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = sky }, AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightEnergy = 1.0f,
                 TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.15f,
@@ -49,6 +49,21 @@ public partial class World : Node3D
         // low mist lying in the hollows
         for (int i = 0; i < 5; i++)
             AddChild(new FogVolume { Position = t.Snap(new Vector3((i - 2) * 55f, 0, -30f + i % 2 * 50f)), Size = new Vector3(80, 9, 60), Material = new FogMaterial { Density = 0.035f, Albedo = new Color(0.75f, 0.72f, 0.8f), HeightFalloff = 0.4f, EdgeFade = 0.6f } });
+    }
+
+    /// <summary>Takes over what the player chose in the options.</summary>
+    public void Apply()
+    {
+        int s = Settings.Shadows.Index; sun.ShadowEnabled = s > 0; sun.DirectionalShadowMaxDistance = Settings.ShadowReach.Value;
+        sun.DirectionalShadowMode = s < 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits; sun.DirectionalShadowBlendSplits = s > 2;
+        RenderingServer.DirectionalShadowAtlasSetSize(new[] { 1024, 1024, 2048, 4096, 8192 }[s], true); RenderingServer.DirectionalSoftShadowFilterSetQuality(new[] { RenderingServer.ShadowQuality.Hard, RenderingServer.ShadowQuality.Hard, RenderingServer.ShadowQuality.SoftVeryLow, RenderingServer.ShadowQuality.SoftLow, RenderingServer.ShadowQuality.SoftMedium }[s]);
+
+        int f = Settings.Fog.Index; air.VolumetricFogEnabled = f > 0; air.FogDensity = f > 0 ? 0.0016f : 0.0042f; // without the real fog the plain haze gets thicker, or the far hills look cut out
+        if (f > 0) RenderingServer.EnvironmentSetVolumetricFogVolumeSize(new[] { 32, 48, 64, 112 }[f], new[] { 32, 32, 64, 96 }[f]);
+
+        int o = Settings.Occlusion.Index; air.SsaoEnabled = o > 0; air.SsilEnabled = Settings.Bounce.On; var fine = new[] { RenderingServer.EnvironmentSsaoQuality.VeryLow, RenderingServer.EnvironmentSsaoQuality.VeryLow, RenderingServer.EnvironmentSsaoQuality.Medium, RenderingServer.EnvironmentSsaoQuality.High };
+        RenderingServer.EnvironmentSetSsaoQuality(fine[o], o < 3, 0.5f, 2, 50, 300); RenderingServer.EnvironmentSetSsilQuality(o == 3 ? RenderingServer.EnvironmentSsilQuality.High : RenderingServer.EnvironmentSsilQuality.Medium, true, 0.5f, 4, 50, 300);
+        air.GlowEnabled = Settings.Glow.Value > 0; air.GlowIntensity = 0.7f * Settings.Glow.Share; air.TonemapExposure = 1.15f * Settings.Brightness.Share; ground.SetShaderParameter("gore", Settings.Gore.Index); plants.Show(Settings.Plants.Share);
     }
 
     public void Bleed(Blood b) { ground.SetShaderParameter("blood", b.Map); ground.SetShaderParameter("fresh", b.Fresh); }

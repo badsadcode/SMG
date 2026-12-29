@@ -11,7 +11,7 @@ namespace SMG;
 public partial class RuinView : Node3D
 {
     static readonly FastNoiseLite Chips = new() { Seed = 12, Frequency = 0.55f, FractalOctaves = 3 };
-    const int MostMoving = 220, MostRubble = 420; const float Weight = 2.2f;
+    static int MostMoving => (int)(220 * Settings.Rubble.Share); static int MostRubble => (int)(420 * Settings.Rubble.Share); const float Weight = 2.2f;
     sealed class Chunk { public RigidBody3D Body = null!; public int Slab = -1; public float Age; public Vector3 Speed; public bool Still; }
     readonly Terrain land = null!; readonly Ruins ruins = null!; readonly ShaderMaterial skin = null!; readonly MeshInstance3D[] slabs = null!; readonly StaticBody3D[] solid = null!;
     readonly List<Chunk> chunks = new(); readonly Dictionary<Vector2I, (StaticBody3D Body, HeightMapShape3D Map)> floors = new(); readonly Random r = new(5); readonly GpuParticles3D[] dust = new GpuParticles3D[10]; int nextDust;
@@ -37,7 +37,7 @@ public partial class RuinView : Node3D
     void Sound(AudioStream[] what, Vector3 at, float pitch, float volume, ref ulong last, ulong gap)
     {
         ulong now = Time.GetTicksMsec(); if (what.Length == 0 || now - last < gap) return;
-        last = now; int i = nextVoice++ % voices.Length; if (voices[i] == null) AddChild(voices[i] = new AudioStreamPlayer3D { UnitSize = 18, MaxDistance = 300 }); var v = voices[i]; v.Stream = Sfx.Any(what); v.Position = at; v.PitchScale = pitch * (0.9f + GD.Randf() * 0.2f); v.VolumeDb = volume; v.Play();
+        last = now; int i = nextVoice++ % voices.Length; if (voices[i] == null) AddChild(voices[i] = new AudioStreamPlayer3D { Bus = "Battle", UnitSize = 18, MaxDistance = 300 }); var v = voices[i]; v.Stream = Sfx.Any(what); v.Position = at; v.PitchScale = pitch * (0.9f + GD.Randf() * 0.2f); v.VolumeDb = volume; v.Play();
     }
 
     void Dust(Vector3 at, float size) { var d = dust[nextDust++ % dust.Length]; d.Position = at; d.Scale = Vector3.One * size; d.Restart(); }
@@ -82,7 +82,7 @@ public partial class RuinView : Node3D
     /// <summary>Breaks a slab that stands (or lies) at `moved` from its old place.</summary>
     void Shatter(Slab s, Transform3D moved, Vector3 blow, float force, Vector3 speed)
     {
-        float volume = s.Size.X * s.Size.Y * s.Size.Z; int pieces = Math.Clamp((int)(5 + volume * 0.9f), 6, 16); Vector3 then = moved.AffineInverse() * blow;
+        float volume = s.Size.X * s.Size.Y * s.Size.Z; int pieces = Math.Max(4, (int)(Math.Clamp((int)(5 + volume * 0.9f), 6, 16) * (0.4f + 0.6f * Settings.Rubble.Share))); Vector3 then = moved.AffineInverse() * blow;
         foreach (var cell in Voronoi.Break(s, then, pieces, r))
         {
             Vector3 mid = Vector3.Zero; int n = 0; foreach (var f in cell) foreach (var p in f.Points) { mid += p; n++; } mid /= n; float v = Voronoi.Volume(cell, mid); if (v < 0.004f) continue;
@@ -109,7 +109,7 @@ public partial class RuinView : Node3D
     readonly PhysicsMaterial rough = new() { Friction = 0.9f, Bounce = 0.08f };
 
     /// <summary>The ground is solid only in tiles where something has fallen, and only as it is now.</summary>
-    void Floor(Vector3 at)
+    public void Floor(Vector3 at)
     {
         int ci = (int)MathF.Round(at.X / Tile), cj = (int)MathF.Round(at.Z / Tile);
         for (int j = cj - 1; j <= cj + 1; j++) for (int i = ci - 1; i <= ci + 1; i++)

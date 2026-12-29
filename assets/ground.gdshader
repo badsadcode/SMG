@@ -3,6 +3,7 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bumps : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D fresh : hint_default_black, repeat_disable, filter_linear; // the same channels, but this one fades: how much bug blood still glows
 uniform sampler2D blood : hint_default_black, repeat_disable, filter_linear; // red: troopers, green: bugs, blue: Slingers
+uniform int gore = 2; // 0: no blood at all, 1: flat, 2: all of it
 varying vec3 world;
 varying vec3 up;
 
@@ -36,7 +37,7 @@ void fragment() {
 	ROUGHNESS = mix(mix(0.95, 0.75, fine), 0.28, wet);
 	// blood: the map says how much, about 9 cm to the pixel. The noise tears the edge and turns thin spray into fine droplets.
 	vec2 tear = vec2(texture(noise, p * 0.9).r, texture(noise, p * 0.9 + 0.37).r) - 0.5, tear2 = vec2(texture(noise, p * 3.7).r, texture(noise, p * 3.7 + 0.61).r) - 0.5;
-	vec3 much = texture(blood, (p + tear * 0.7 + tear2 * 0.22 + 180.0) / 360.0).rgb;
+	vec3 much = texture(blood, (p + tear * 0.7 + tear2 * 0.22 + 180.0) / 360.0).rgb * (gore > 0 ? 1.0 : 0.0);
 	float grit = texture(noise, p * 2.3).r * 0.5 + texture(noise, p * 7.1).r * 0.5;
 	vec3 spill = smoothstep(0.4, 0.45, much * 1.25 + (grit - 0.5) * 1.5 * smoothstep(0.03, 0.25, much) + 0.06);
 	spill = max(spill, smoothstep(0.02, 0.2, much) * smoothstep(0.6, 0.65, texture(noise, p * 11.0).r));
@@ -50,7 +51,11 @@ void fragment() {
 	NORMAL_MAP = mix(a, b, 0.45);
 	NORMAL_MAP_DEPTH = mix(1.3, 0.5, wet);
 	// bug blood is goo: smooth puddles with a round edge, nearly black and wet, bubbles in them, and light from inside until they dry
-	vec2 h = goo_at(p); float top = max(h.x, h.y);
+	if (gore == 1) {
+		vec2 flat_ = texture(blood, (p + tear * 0.5 + 180.0) / 360.0).gb, left = texture(fresh, (p + 180.0) / 360.0).gb; float green = step(flat_.x, flat_.y), cover = smoothstep(0.3, 0.36, max(flat_.x, flat_.y));
+		ALBEDO = mix(ALBEDO, mix(vec3(0.004, 0.045, 0.038), vec3(0.04, 0.075, 0.006), green), cover * 0.92); ROUGHNESS = mix(ROUGHNESS, 0.22, cover); EMISSION = mix(vec3(0.015, 0.85, 0.6), vec3(0.5, 0.9, 0.03), green) * cover * (0.012 + max(left.x, left.y) * 0.3);
+	}
+	vec2 h = gore > 1 ? goo_at(p) : vec2(0.0); float top = max(h.x, h.y);
 	if (top > 0.2) {
 		const float e = 0.07; float edge = 0.34;
 		float right = max(goo_at(p + vec2(e, 0.0)).x, goo_at(p + vec2(e, 0.0)).y), below = max(goo_at(p + vec2(0.0, e)).x, goo_at(p + vec2(0.0, e)).y);

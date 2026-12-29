@@ -37,6 +37,7 @@ Godot 4.8 (.NET version), C#, .NET 10. Open this folder in Godot and press F5.
 | 1-9 and 0, or the cards on the right | select a squad (Shift adds, twice goes there). A card shows who is left, their health and what is happening |
 | Ctrl + number | make a squad of whoever is selected |
 | Space | pause; orders still work |
+| Esc | menu and options |
 
 | As a trooper | |
 |---|---|
@@ -45,8 +46,11 @@ Godot 4.8 (.NET version), C#, .NET 10. Open this folder in Godot and press F5.
 | G, X, R | grenade, mortars at the crosshair, reload |
 | C, then 1-3 | call the dropship to the nearest zone you hold |
 | Tab | back to command |
+| Esc | menu and options |
 
-**F9, for everybody who tests:** writes a text file into `reports` next to the game, with the graphics card, processor, frame times and what was going on in the battle. No names, folders or dates, and the game never sends it anywhere. Read it, then share it if you like.
+**Too slow, or just not pretty enough?** Esc, then Options. Pick a quality from Very low to Ultra, or set everything yourself: resolution, shadows, fog, lights, particles, blood, rubble and more. The battle stays in sight and shows every change at once, with the frame rate and how busy the graphics card is. Resolution and shadows help the most.
+
+**F9, for everybody who tests:** writes a text file into `reports` next to the game, with the graphics card, processor, settings, frame times and what was going on in the battle. No names, folders or dates, and the game never sends it anywhere. Read it, then share it if you like.
 
 ## Where things are
 
@@ -70,6 +74,12 @@ Godot 4.8 (.NET version), C#, .NET 10. Open this folder in Godot and press F5.
 | `scripts/Models.cs`, `MeshKit.cs` | The bugs, built in code; `assets/unit.gdshader` makes them walk |
 | `scripts/Squads.cs` | Numbered squads and what is happening to them |
 | `scripts/Main.cs`, `Hud.cs` | Cameras, controls, both views, text on screen |
+| `scripts/Ragdolls.cs` | Dying bugs that tumble, and how many may do that at once. The battle itself knows nothing about it |
+| `scripts/HitTest.cs` | `Godot --path . -- --hits` photographs hits and ragdolls. `--hits --level=2` measures what a ragdoll option costs |
+| `scripts/Settings.cs` | Everything a player can change, and what each quality preset sets. **A new option is one line here** |
+| `scripts/Menu.cs` | Title screen, pause menu and options |
+| `scripts/Bench.cs` | `Godot --path . --resolution 1920x1080 -- --bench` measures what each option costs. Add `--inside` for first person |
+| `scripts/MenuTest.cs` | `Godot --path . -- --menus` goes through all menus with real clicks and keys |
 | `scripts/SelfTest.cs` | `Godot --headless --path . -- --test` fights whole battles and checks the rules |
 | `scripts/Demo.cs` | `Godot --path . -- --demo` plays 30 seconds by itself and saves pictures in `shots/`. Add `--tour`, `--fall`, `--hands`, `--minds`, `--fires`, `--drops`, `--crews` or `--controls` for places, collapsing ruins, first person, troopers on their own, flamethrowers, the dropship, crewed guns, or a check of mouse and keys |
 | `tools/avatars.cjs`, `rocks.py` | Make the soldiers with AvatarLab and the rocks with BadRocks |

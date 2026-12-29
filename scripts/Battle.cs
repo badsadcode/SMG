@@ -25,7 +25,10 @@ public sealed class Unit
     /// <summary>Seconds since the last shot, time alive, and a number from 0 to 1 that makes this one different from the rest.</summary>
     public float Fired = 9, Age, Variety, Lob = 5;
     /// <summary>For whoever draws it: the clip that is showing, and the one before.</summary>
-    public string Clip = ""; public float Row, Was, Blend;
+    public string Clip = "";
+    /// <summary>For whoever draws a bug: how far a hit has knocked it over and how fast that goes, whether the player hit it, and where its ragdoll lies.</summary>
+    public Vector3 Jolt, JoltGo, Blow; public bool Mine; public Vector3? Lies;
+    public float Row, Was, Blend;
     public Unit? Target, Threat, Patient, Prey;
     /// <summary>The way to look at the post, if the commander gave one.</summary>
     public float? Facing;

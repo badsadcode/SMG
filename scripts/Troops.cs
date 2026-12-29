@@ -31,7 +31,7 @@ public sealed record Gear(string Name, float Hp, float Speed, float Range, float
 public sealed class Soldier
 {
     public static readonly string[] Looks = { "rifle", "rifle_b", "gunner", "marksman", "grenadier", "medic", "flamer" };
-    public const float Rate = 20f;
+    public const float Rate = 20f; static readonly Dictionary<string, Soldier> loaded = new();
     public ArrayMesh Near = null!, Far = null!;
     public readonly Dictionary<string, (int Row, int Count, float Length)> Clips = new();
 
@@ -40,7 +40,9 @@ public sealed class Soldier
     /// <summary>`stage` only has to be in the tree: animation players do nothing outside it.</summary>
     public static Soldier Load(string look, Node stage)
     {
-        var s = new Soldier(); var scene = GD.Load<PackedScene>(Path(look)).Instantiate<Node3D>(); stage.AddChild(scene); scene.Visible = false;
+        // kept for the next battle: loading them again while .NET cleans up the old ones made Godot complain, and it takes time
+        if (loaded.TryGetValue(look, out var ready)) return ready;
+        var s = loaded[look] = new Soldier(); var scene = GD.Load<PackedScene>(Path(look)).Instantiate<Node3D>(); stage.AddChild(scene); scene.Visible = false;
         var sk = (Skeleton3D)scene.FindChildren("*", "Skeleton3D", true, false)[0]; var player = (AnimationPlayer)scene.FindChildren("*", "AnimationPlayer", true, false)[0];
         var parts = scene.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToList(); int bones = sk.GetBoneCount(); var back = new Transform3D[bones]; Array.Fill(back, Transform3D.Identity);
         s.Near = Join(parts.Where(p => p.Name.ToString().Contains("LOD0")), sk, back); s.Far = Join(parts.Where(p => p.Name.ToString().Contains("LOD1")), sk, back);
