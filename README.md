@@ -1,6 +1,6 @@
 # Lantern War (working title)
 
-**[Read the devlog](https://badsadcode.github.io/SMG/)**: how the stream made this game in one evening.
+**[Read the devlog](https://badsadcode.github.io/SMG/)**: how the stream made this game in one evening, and [what happened on the second one](https://badsadcode.github.io/SMG/second-evening.html).
 
 Made live on stream by Bad Ideas Works, from an idea by Mr. Kendachi. Troopers against lantern bugs: command the battle from above, then jump into any trooper and fight in first person. Destroy the three nests to win.
 
