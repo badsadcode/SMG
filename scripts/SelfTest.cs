@@ -65,6 +65,38 @@ public static class SelfTest
         Go(b, Drops.Every); d.Request(z, Call.Troops); b.Units.RemoveAll(u => !u.Bug && u != men[0]); men[0].Pos = b.Ground.Snap(new Vector3(0, 0, 130)); men[0].Order = Order.Hold; for (int i = 0; i < 12; i++) { var u = b.Spawn(Kind.Brute, z.Pos + new Vector3(i % 4 * 3 - 4, 0, i / 4 * 3 - 3)); u.Hp = u.MaxHp = 90000; u.Speed = 0.01f; } int n = 1; Go(b, 70); Check("it does not land among bugs, and the zone is lost", b.Troopers == n && d.Ship == null && !z.Ours);
     }
 
+    static void Kidnaps()
+    {
+        // a deadly bite, and the bug takes him along. Everybody else is far away.
+        (Battle, Unit, Unit) Taken() { var (q, who) = Quiet(12); var man = who[0]; Vector3 far = new(0, 0, -58); man.Pos = man.Post = man.Goal = q.Ground.Snap(far); man.Hp = 5; man.Cooldown = 99; q.Greed = 1; var bug = q.Spawn(Kind.Skitter, far + new Vector3(0, 0, 1.4f)); bug.Hp = bug.MaxHp = 9000; bug.Roused = true; Go(q, 1.5f); return (q, man, bug); }
+        var (b, m, thief) = Taken(); Check("a skitter takes a wounded trooper along", b.Captives.Count == 1 && !m.Alive && thief.Prize != null); b.Hurt(thief, 99999); Go(b, 1); Check("kill it and he is free", m.Alive && b.Captives.Count == 0 && b.Rescued == 1);
+        // without the thief, or it fetches the next one
+        (b, m, thief) = Taken(); float t = 0; Go(b, 40, () => { if (!b.Captives.Exists(c => c.Wrapped)) t += 1 / 30f; else b.Units.Remove(thief); }); Check($"or it wraps him up next to a nest ({t:0} s)", b.Captives.Count == 1 && b.Captives[0].Wrapped && t < 30);
+        var friend = b.Units.First(u => !u.Bug && u.Alive); friend.Pos = b.Ground.Snap(m.Pos + new Vector3(1.8f, 0, 0)); friend.Order = Order.Hold; friend.Goal = friend.Pos; Go(b, 4); Check("a friend next to the cocoon cuts him out", m.Alive && b.Rescued == 1);
+        (b, m, thief) = Taken(); Go(b, 12); b.Units.Remove(thief); var cocoon = b.Captives[0]; float reach = 50; Vector3 eye = cocoon.Middle + new Vector3(0, 6, 9); bool seen = b.TraceCocoon(eye, (cocoon.Middle - eye).Normalized(), ref reach) == cocoon; Go(b, Battle.Digest + 20); var nest = cocoon.Nest;
+        Check("a player can aim at a cocoon", seen && cocoon.Wrapped); Check($"too late: the nest has fed (might {nest.Might}) and he is dead", b.Eaten == 1 && nest.Might == 1 && !m.Alive && b.Captives.Count == 0);
+        (b, m, thief) = Taken(); Go(b, 12); b.Units.Remove(thief); b.Hurt(b.Captives[0].Nest, 99999); Go(b, 2); Check("a dead nest lets go of him", b.Captives.Count == 0 && b.Rescued == 1);
+    }
+
+    static void Leads()
+    {
+        // follow me, all the way round a ridge; shoot there; watch there; and it ends when the player leaves
+        var (b, men) = Quiet(11); var me = men[0]; me.Possessed = true; b.Lead(me); foreach (var u in men) u.Squad = 1; Vector3 start = me.Pos; b.Give(me, Shout.Follow, start); var way = b.Paths.To(new Vector3(-34, 0, -20)); float worst = 0;
+        Go(b, 40, () => { b.Move(me, Battle.Flat(way.Next(me.Pos) - me.Pos).LimitLength(1) * 5.2f, 1 / 30f); worst = MathF.Max(worst, men.Average(u => Off(u, me.Pos))); }); Check($"the squad follows the player for {Off(me, start):0} m (at most {worst:0.0} m away on average)", men.All(u => Off(u, me.Pos) < 14) && worst < 15 && Off(me, start) > 80);
+        Vector3 there = me.Pos + new Vector3(0, 0, -18); int shots = b.Shots.Count; b.Give(me, Shout.Shoot, there); Go(b, 5); Check($"they shoot at an empty place ({b.Shots.Count - shots} shots)", b.Shots.Count - shots > 60); Go(b, 8); shots = b.Shots.Count; Go(b, 3); Check("and stop by themselves", b.Shots.Count == shots);
+        b.Give(me, Shout.Cover, there); Go(b, 1); int looking = men.Count(u => u != me && new Basis(Vector3.Up, u.Yaw).Z.Dot(Battle.Flat(there - u.Pos).Normalized()) > 0.9f); Check($"they watch a place ({looking} of 10 look there)", looking >= 9);
+        b.Give(me, Shout.Follow, there); Go(b, 1); me.Possessed = false; Go(b, 1); Check("without a player they stay where they are", men.All(u => u.Guide == null));
+    }
+
+    static void Moths()
+    {
+        // a wall that stops everything on legs does not stop them, and riflemen can bring them down
+        var (b, men) = Quiet(10); Vector3 m = men.Aggregate(Vector3.Zero, (x, u) => x + u.Pos) / 10; foreach (var (at, yaw) in b.Works.Line(Work.Sandbags, m + new Vector3(-9, 0, -5), m + new Vector3(9, 0, -5))) b.Works.Build(Work.Sandbags, at, yaw); Go(b, 9);
+        var moth = b.Spawn(Kind.Moth, m + new Vector3(0, 0, -30)); moth.Hp = moth.MaxHp = 90000; moth.Roused = true; float top = 0, low = 99, hp = men.Sum(u => u.Hp); int stings = 0; Go(b, 25, () => { float now = men.Sum(u => u.Hp); if (now < hp - 5) stings++; hp = now; top = MathF.Max(top, moth.High); if (b.Time > 14) low = MathF.Min(low, moth.High); });
+        Check($"a moth flies over sandbags and stings ({stings} times in 25 s, between {low:0.0} and {top:0.0} m high)", stings is >= 2 and <= 12 && top > 4 && low < 2.4f); Check("and troopers hit it", moth.Hp < moth.MaxHp - 60);
+        moth.Hp = 1; Go(b, 6); Check("a dead one comes down", !moth.Alive && moth.High == 0);
+    }
+
     static void Fires()
     {
         // both sides burn the other, and never themselves
@@ -99,7 +131,7 @@ public static class SelfTest
                 b.Step(1 / 30f); land.Fresh.Clear(); b.Shots.Clear(); b.Blasts.Clear(); b.Splats.Clear(); b.Bleeds.Clear(); b.Fallen.Clear(); steps++; foreach (var u in b.Units) if (!u.Bug && u.Alive) { alive++; if (u.Panic) afraid++; else if (u.Backing) back++; } most = Math.Max(most, b.Units.Count);
             }
             GD.Print($"{plan}: {(b.Won ? "won" : b.Lost ? "lost" : "undecided")} after {b.Time:0} s, {b.Troopers} troopers left, {b.Nests} nests, {b.Kills} kills, {afraid * 100f / Math.Max(1, alive):0.0} % panicking, {back * 100f / Math.Max(1, alive):0.0} % backing away, {clock.Elapsed.TotalMilliseconds / steps:0.00} ms a step, {most} units at most");
-            Check("everybody is on the map and on the ground", b.Units.All(u => float.IsFinite(u.Pos.X) && MathF.Abs(u.Pos.X) <= Terrain.Playable && MathF.Abs(u.Pos.Z) <= Terrain.Playable && MathF.Abs(u.Pos.Y - land.Height(u.Pos.X, u.Pos.Z)) < 0.01f));
+            GD.Print($"   {b.Rescued} rescued, {b.Eaten} eaten, nests fed {string.Join(" ", b.Units.Where(u => u.Kind == Kind.Nest).Select(u => u.Might))}"); Check("everybody is on the map and on the ground", b.Units.All(u => float.IsFinite(u.Pos.X) && MathF.Abs(u.Pos.X) <= Terrain.Playable && MathF.Abs(u.Pos.Z) <= Terrain.Playable && MathF.Abs(u.Pos.Y - land.Height(u.Pos.X, u.Pos.Z)) < 0.01f));
         }
         if (seed != 1) return;
         land = new Terrain(7); var c = new Battle(land, 2); var squad = c.Units.Where(u => !u.Bug).Take(20).ToList(); c.Command(squad, Order.Run, new Vector3(-60, 0, 110));
@@ -109,8 +141,8 @@ public static class SelfTest
          g.Shells.Add(new Shell { Pos = man.Pos + Vector3.Up * 4, Speed = Vector3.Down, Size = 2.8f, Damage = 38, Glob = true }); int bugs = g.Bugs; for (int i = 0; i < 40; i++) g.Step(1 / 30f);
         Check($"a glob hurts troopers and digs no hole ({man.Hp:0} health left)", man.Hp < 100 && g.Splats.Count == 1 && g.Blasts.Count == 0); Check("Slingers hatch", g.Units.Exists(u => u.Kind == Kind.Slinger));
         var pillar = land.Ruins.Slabs.First(s => s.Size.Y > 6 && !s.Lit); Vector3 beside = Vector3.Up * (land.Height(pillar.At.X, pillar.At.Z) + 1.4f - pillar.At.Y); Check("ruins stop bullets and sight", !land.Clear(pillar.At + beside + Vector3.Right * 6, pillar.At + beside + Vector3.Left * 6) && land.RockHit(pillar.At + beside + Vector3.Right * 6, Vector3.Left, 12) < 7);
-        foreach (var u in c.Units.Where(u => u.Alive && u.Kind != Kind.Nest && u.Kind != Kind.Brute)) foreach (var k in land.Stones.Where(k => Battle.Flat(k.Pos - u.Pos).Length() < k.Radius * 0.6f)) GD.Print($"INSIDE {u.Kind} {u.Order} {u.Pos} panic {u.Panic} air {u.Air} moving {u.Moving} stone {k.Pos} r {k.Radius} slab {k.Slab}");
-        Check($"nobody stands inside a stone ({land.Stones.Count} of them)", c.Units.Where(u => u.Alive && u.Kind != Kind.Nest && u.Kind != Kind.Brute).Count(u => land.Stones.Exists(k => Battle.Flat(k.Pos - u.Pos).Length() < k.Radius * 0.6f)) == 0);
+        foreach (var u in c.Units.Where(u => u.Alive && u.High == 0 && u.Kind != Kind.Nest && u.Kind != Kind.Brute)) foreach (var k in land.Stones.Where(k => Battle.Flat(k.Pos - u.Pos).Length() < k.Radius * 0.6f)) GD.Print($"INSIDE {u.Kind} {u.Order} {u.Pos} panic {u.Panic} air {u.Air} moving {u.Moving} stone {k.Pos} r {k.Radius} slab {k.Slab}");
+        Check($"nobody stands inside a stone ({land.Stones.Count} of them)", c.Units.Where(u => u.Alive && u.High == 0 && u.Kind != Kind.Nest && u.Kind != Kind.Brute).Count(u => land.Stones.Exists(k => Battle.Flat(k.Pos - u.Pos).Length() < k.Radius * 0.6f)) == 0);
         var h = new Battle(new Terrain(7), 5); var medic = h.Units.First(u => u.Role == Role.Medic && !u.Bug); var patient = h.Units.Where(u => !u.Bug && u != medic).OrderBy(u => u.Pos.DistanceTo(medic.Pos)).First(); h.Hurt(patient, 40); float weak = patient.Hp; for (int i = 0; i < 60; i++) h.Step(1 / 30f);
         Check($"a medic mends the wounded ({weak:0} to {patient.Hp:0})", patient.Hp > weak + 10 && patient.Hp <= patient.MaxHp); Check("a wound leaves blood", h.Bleeds.Count == 1 && !h.Bleeds[0].Last); Check("every squad has all six roles", Enum.GetValues<Role>().All(x => h.Units.Count(u => !u.Bug && u.Role == x) >= 16));
         var ground = new Terrain(7); var q = ground.Ruins; int post = q.Slabs.FindIndex(s => s.Size.Y > 6 && s.Size.X == 1.4f && !s.Lit); var pole = q.Slabs[post]; Vector3 foot = ground.Snap(pole.At), l = foot + Vector3.Up * 1.4f; bool before0 = ground.Clear(l + Vector3.Right * 5, l + Vector3.Left * 5);
@@ -123,7 +155,7 @@ public static class SelfTest
         Check("nobody sees through a ridge", !land.Clear(land.Snap(new Vector3(48, 0, 62)) + Vector3.Up, land.Snap(new Vector3(48, 0, 26)) + Vector3.Up));
         var e = new Battle(land, 3); var spot = e.Units.First(u => u.Kind == Kind.Skitter && !land.Solid.Exists(s => Battle.Flat(s.Pos - u.Pos).Length() < s.Radius + 3)).Pos; int before = e.Kills; float level = land.Height(spot.X, spot.Z); Vector3 nest = e.Units.First(u => u.Kind == Kind.Nest).Pos; e.Explode(spot, 8, 300); Check($"a blast digs a crater ({level - land.Height(spot.X, spot.Z):0.00} m)", level - land.Height(spot.X, spot.Z) > 0.6f); for (int i = 0; i < 9; i++) e.Explode(nest, 14, 0); Check("but not under a nest", MathF.Abs(land.Height(nest.X, nest.Z) - nest.Y) < 0.01f); for (int i = 0; i < 30; i++) land.Dig(spot, 5, 2); Check("and never deeper than bedrock", level - land.Height(spot.X, spot.Z) < 4.6f); Check($"a blast kills what stands in it ({e.Kills - before})", e.Kills > before);
         Check("mortars fire once, then reload", e.Bombard(spot) && !e.Bombard(spot)); for (int i = 0; i < 240; i++) e.Step(1 / 30f); Check("every shell comes down", e.Shells.Count == 0);
-        Minds(); Fires(); Landings();
+        Minds(); Fires(); Moths(); Kidnaps(); Leads(); Landings();
         var bug = c.Units.First(u => u.Alive && u.Kind == Kind.Skitter); float reach = 200; Vector3 from = bug.Middle + Vector3.Up * 20;
         var hit = c.Trace(from, Vector3.Down, ref reach); Check("a player's shot finds the bug under it", hit is { Bug: true }); c.Hurt(bug, 999); Check("and enough damage kills it", !bug.Alive);
     }

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Fusion cannon",
+  "type": "cannon_fusion",
+  "style": "fusion",
+  "seed": 1,
+  "params": {},
+  "mats": {},
+  "wear": 0.35,
+  "dirt": 0.2,
+  "detail": "mid",
+  "attachments": {
+    "optic": {
+      "type": "sight_frame",
+      "params": {},
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff7a1f"
+        }
+      }
+    }
+  }
+}

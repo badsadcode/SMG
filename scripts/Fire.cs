@@ -41,7 +41,7 @@ public sealed partial class Battle
         for (int i = Blazes.Count - 1; i >= 0; i--)
         {
             var f = Blazes[i]; f.Age += dt; if ((f.Left -= dt) <= 0) { Blazes.RemoveAt(i); continue; }
-            if (now) foreach (var u in grid[CellOf(f.Pos)]) if (u.Alive && u.Bug != f.Bug && u.Kind != Kind.Nest && Flat(u.Pos - f.Pos).Length() < f.Size + u.Radius * 0.5f) u.Alight = MathF.Max(u.Alight, 1.5f);
+            if (now) foreach (var u in grid[CellOf(f.Pos)]) if (u.Alive && u.Bug != f.Bug && u.Kind != Kind.Nest && u.High < 1.5f && Flat(u.Pos - f.Pos).Length() < f.Size + u.Radius * 0.5f) u.Alight = MathF.Max(u.Alight, 1.5f);
         }
         foreach (var u in Units)
         {

@@ -36,7 +36,7 @@ public static class Settings
 {
     public const int High = 3; public static readonly string[] Presets = { "Very low", "Low", "Medium", "High", "Ultra" };
     public static readonly List<Option> All = new(); public static bool Dirty;
-    const string D = "Display", G = "Graphics", E = "Effects", S = "Sound and controls";
+    const string D = "Display", G = "Graphics", E = "Effects", S = "Sound and mouse"; public const string C = "Controls";
     /// <summary>The menu test uses its own file, so it never touches a player's options.</summary>
     public static string File = "user://settings.cfg";
 
@@ -47,6 +47,7 @@ public static class Settings
         ShowFps = Option.Switch(D, "show_fps", "Show frame rate", "Next to the kills, top left", true),
         Brightness = Option.Slider(D, "brightness", "Brightness", "", 60, 160, 5, " %", 100),
         Fov = Option.Slider(D, "fov", "First person field of view", "Wider shows more at the sides", 60, 100, 1, "°", 78),
+        Recoil = Option.Slider(D, "recoil", "Weapon recoil", "How much your gun and the view jump when you shoot", 0, 200, 10, " %", 100),
         Shake = Option.Slider(D, "shake", "Camera shake", "How hard explosions rattle the view", 0, 100, 5, " %", 100),
 
         Resolution = Option.Slider(G, "resolution", "Render resolution", "Helps the most. Text always stays sharp", 40, 100, 5, " %", 100, 50, 70, 85, 100, 100),
@@ -60,6 +61,7 @@ public static class Settings
         Bounce = Option.Switch(G, "bounce", "Bounced light", "Bright things tint what stands next to them", true, 0, 0, 0, 1, 1),
         Glow = Option.Slider(G, "glow", "Glow", "The shine around fire, lamps and goo", 0, 150, 10, " %", 100, 0, 100, 100, 100, 100),
         NearDetail = Option.Slider(G, "near_detail", "Detailed troopers up to", "Further away they use a simpler model", 0, 60, 2, " m", 26, 0, 10, 18, 26, 40),
+        Weapons = Option.Choice(G, "weapons", "Trooper weapons", "Detailed ones come from NoorArmory", new[] { "Simple", "Detailed" }, 1, 0, 0, 0, 1, 1),
         Plants = Option.Slider(G, "plants", "Alien plants", "", 0, 100, 10, " %", 100, 30, 60, 100, 100, 100),
 
         Fireballs = Option.Slider(E, "fireballs", "Fireball detail", "How finely fire and smoke of explosions are drawn", 20, 150, 10, " %", 100, 30, 50, 70, 100, 130),
@@ -79,7 +81,7 @@ public static class Settings
         MouseSpeed = Option.Slider(S, "mouse_speed", "Mouse speed in first person", "", 20, 300, 5, " %", 100),
         MouseInvert = Option.Switch(S, "mouse_invert", "Invert mouse up and down", "", false);
 
-    public static string[] Tabs => new[] { D, G, E, S };
+    public static string[] Tabs => new[] { D, G, E, S, C };
 
     /// <summary>The preset everything matches right now, or -1 if somebody made their own mix.</summary>
     public static int Preset
@@ -88,16 +90,18 @@ public static class Settings
         set { foreach (var o in All) if (o.Levels != null) o.Value = o.Levels[value]; }
     }
 
-    public static void Reset(string? tab = null) { foreach (var o in All) if (tab == null || o.Tab == tab) o.Value = o.Usual; }
+    public static void Reset(string? tab = null) { foreach (var o in All) if (tab == null || o.Tab == tab) o.Value = o.Usual; if (tab is null or C) Keys.Reset(); }
 
     public static void Load()
     {
         Reset(); var file = new ConfigFile();
         if (file.Load(File) != Error.Ok) { if (RenderingServer.GetVideoAdapterType() is RenderingDevice.DeviceType.IntegratedGpu or RenderingDevice.DeviceType.Cpu) Preset = 1; return; } // laptops without a real graphics card start on Low
-        foreach (var o in All) { var v = file.GetValue("settings", o.Key, o.Value); if (v.VariantType is Variant.Type.Float or Variant.Type.Int && float.IsFinite(v.AsSingle())) o.Value = v.AsSingle(); }
+        Keys.Load(file); var unknown = All.FindAll(o => o.Levels != null && !file.HasSectionKey("settings", o.Key)); foreach (var o in All) { var v = file.GetValue("settings", o.Key, o.Value); if (v.VariantType is Variant.Type.Float or Variant.Type.Int && float.IsFinite(v.AsSingle())) o.Value = v.AsSingle(); }
+        // options that came with an update follow the quality somebody had picked before
+        for (int p = 0; p < Presets.Length && unknown.Count > 0; p++) if (All.TrueForAll(o => o.Levels == null || unknown.Contains(o) || Mathf.IsEqualApprox(o.Levels[p], o.Value))) { foreach (var o in unknown) o.Value = o.Levels![p]; break; }
     }
 
-    public static void Save() { var file = new ConfigFile(); foreach (var o in All) file.SetValue("settings", o.Key, o.Value); file.Save(File); }
+    public static void Save() { var file = new ConfigFile(); foreach (var o in All) file.SetValue("settings", o.Key, o.Value); Keys.Save(file); file.Save(File); }
 
     /// <summary>For the F9 report.</summary>
     public static string Text()

@@ -11,13 +11,13 @@ public partial class BattleView : Node3D
     readonly Dictionary<Kind, MultiMesh> crowd = new();
     readonly Soldier[] soldiers = new Soldier[Soldier.Looks.Length]; readonly MultiMesh[] close = new MultiMesh[Soldier.Looks.Length], distant = new MultiMesh[Soldier.Looks.Length], shade = new MultiMesh[Soldier.Looks.Length]; public readonly Blood Blood = new();
     float Close => Settings.NearDetail.Value; readonly List<MultiMeshInstance3D> casters = new(), shades = new();
-    MultiMesh rings = null!, tracers = null!;
+    readonly MultiMesh cocoons = null!; MultiMesh rings = null!, tracers = null!;
     readonly List<(Vector3 From, Vector3 Dir, float Length, float Age)> flying = new();
     readonly OmniLight3D[] flashes = new OmniLight3D[14];
     readonly AudioStreamPlayer3D[] guns = new AudioStreamPlayer3D[14];
     readonly AudioStream[] whistles = Sfx.Load("whistle"); readonly AudioStreamPlayer3D[] whistlers = new AudioStreamPlayer3D[4]; int falls;
     MultiMesh globs = null!; readonly GpuParticles3D[] splashes = new GpuParticles3D[12]; readonly AudioStreamPlayer3D[] voices = new AudioStreamPlayer3D[10];
-    AudioStream[] shots = null!; readonly AudioStream[] screeches = Sfx.Load("screech"), deaths = Sfx.Load("death"), screams = Sfx.Load("scream"); int nextSplash, nextVoice; float screechIn = 2f, deathGap, screamGap;
+    AudioStream[] shots = null!; readonly AudioStream[] screeches = Sfx.Load("screech"), deaths = Sfx.Load("death"), screams = Sfx.Load("scream"); int nextSplash, nextVoice; float screechIn = 2f, cryGap, deathGap, screamGap;
     MultiMesh shells = null!; Explosions bangs = null!; readonly FireView fire = new(); readonly Dictionary<Unit, OmniLight3D> lamps = new();
     /// <summary>A player is in a trooper: no rings on the ground.</summary>
     public bool Inside;
@@ -32,15 +32,17 @@ public partial class BattleView : Node3D
     public BattleView(Battle b)
     {
         battle = b; var shader = GD.Load<Shader>("res://assets/unit.gdshader");
-        ShaderMaterial Skin(float stride, float lift, float shine) { var m = new ShaderMaterial { Shader = shader }; m.SetShaderParameter("stride", stride); m.SetShaderParameter("lift", lift); m.SetShaderParameter("shine", shine); return m; }
+        ShaderMaterial Skin(float stride, float lift, float shine, float wound = 0.6f, float dent = 0, float flap = 0) { var m = new ShaderMaterial { Shader = shader }; m.SetShaderParameter("stride", stride); m.SetShaderParameter("lift", lift); m.SetShaderParameter("shine", shine); m.SetShaderParameter("wound", wound); m.SetShaderParameter("dent", dent); m.SetShaderParameter("flap", flap); return m; }
         AddChild(Dolls = new Ragdolls(b.Ground));
-        void Bug(Kind kind, MeshKit kit, float stride, float lift, int most, float weight)
+        void Bug(Kind kind, MeshKit kit, float stride, float lift, int most, float weight, float wound, float dent, float flap = 0)
         {
-            crowd[kind] = Crowd(kit.Build(Skin(stride, lift, 1)), most);
+            crowd[kind] = Crowd(kit.Build(Skin(stride, lift, 1, wound, dent, flap)), most);
             Dolls.Add(kind, kit.Pieces(home => { var m = Skin(0, 0, 1); m.SetShaderParameter("home", home); return m; }), weight, most / 2, Crowd);
         }
-        Bug(Kind.Skitter, Models.Skitter(), 0.3f, 0.22f, 1400, 8); Bug(Kind.Brute, Models.Brute(), 0.6f, 0.45f, 200, 90); Bug(Kind.Slinger, Models.Slinger(), 0.42f, 0.3f, 300, 14); Bug(Kind.Scorcher, Models.Scorcher(), 0.36f, 0.24f, 300, 25);
-        crowd[Kind.Nest] = Crowd(Models.Nest().Build(Skin(0, 0, 0)), 8);
+        Bug(Kind.Skitter, Models.Skitter(), 0.3f, 0.22f, 1400, 8, 0.6f, 0.04f); Bug(Kind.Brute, Models.Brute(), 0.6f, 0.45f, 200, 90, 0.75f, 0.26f); Bug(Kind.Slinger, Models.Slinger(), 0.42f, 0.3f, 300, 14, 0.45f, 0.1f); Bug(Kind.Scorcher, Models.Scorcher(), 0.36f, 0.24f, 300, 25, 0.55f, 0.16f); Bug(Kind.Moth, Models.Moth(), 0, 0, 300, 5, 0.6f, 0.05f, 0.75f);
+        crowd[Kind.Nest] = Crowd(Models.Nest().Build(Skin(0, 0, 0, 1.7f, 0.5f)), 8);
+
+        cocoons = Crowd(Models.Cocoon().Build(Skin(0, 0, 0, 0.7f, 0.12f)), Battle.MostCaptives);
 
         StandardMaterial3D Light(Color c, float e) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = c * e, VertexColorUseAsAlbedo = true };
         rings = Colored(new PlaneMesh { Size = Vector2.One * 1.9f, SubdivideWidth = 7, SubdivideDepth = 7, Material = Lying(0) }, 420);
@@ -85,6 +87,7 @@ public partial class BattleView : Node3D
     public void Apply()
     {
         bool dark = Settings.CrowdShadows.On && Settings.Shadows.Index > 0; foreach (var m in casters) m.CastShadow = dark ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off; foreach (var m in shades) m.Visible = dark;
+        for (int i = 0; i < soldiers.Length; i++) { bool fine = Settings.Weapons.On; var s = soldiers[i]; if (close[i].Mesh != (fine ? s.NearFine : s.Near)) { close[i].Mesh = fine ? s.NearFine : s.Near; distant[i].Mesh = fine ? s.FarFine : s.Far; shade[i].Mesh = fine ? s.FarFine : s.Far; } }
         foreach (var lamp in lamps.Values) lamp.Visible = Settings.Lights.Value > 0; bangs.Apply();
     }
 
@@ -93,29 +96,36 @@ public partial class BattleView : Node3D
     {
         if (!b.Who.Bug) return;
         Vector3 way = Battle.Flat(b.Way); way = way.LengthSquared() > 0.001f ? way.Normalized() : Vector3.Zero; if (b.Last) { b.Who.Blow = way * (0.4f + b.Much * 0.6f); return; }
-        float light = b.Who.Kind switch { Kind.Skitter => 1f, Kind.Slinger => 0.7f, Kind.Scorcher => 0.6f, _ => 0.3f };
-        b.Who.JoltGo = (b.Who.JoltGo + way * light * (4 + 7 * b.Much) * (b.Who.Mine ? 1.4f : 1)).LimitLength(11 * light);
+        var u = b.Who; Vector3 off = b.At - u.Middle; if (b.Player || !u.Mine) u.Struck = (b.At - u.Pos - Vector3.Up * (u.High + u.Air)) * new Basis(Vector3.Up, u.Yaw);
+        // whoever plays has to feel every bullet; what the others shoot at only trembles
+        float light = u.Kind switch { Kind.Skitter or Kind.Moth => b.Player ? 1.4f : 1f, Kind.Slinger => b.Player ? 1.1f : 0.7f, Kind.Scorcher => b.Player ? 0.85f : 0.6f, _ => b.Player ? 0.42f : 0.3f };
+        u.JoltGo = (u.JoltGo + way * light * (4 + 7 * b.Much)).LimitLength(11 * light); if (off.LengthSquared() < 0.01f) return;
+        u.TurnGo = (u.TurnGo + (off / u.Radius).Cross(way) * (b.Player ? 2.4f : 0.7f) * (0.5f + b.Much)).LimitLength(4); // a hit on the side turns it
     }
 
     /// <summary>It swings back like something on a spring.</summary>
     static void Reel(Unit u, float dt, ref Basis basis, ref Vector3 at)
     {
         if (u.Hurt <= 0) u.Mine = false;
-        if (u.Jolt == Vector3.Zero && u.JoltGo == Vector3.Zero) return;
+        if (u.Jolt == Vector3.Zero && u.JoltGo == Vector3.Zero && u.TurnGo == Vector3.Zero) return;
+        u.TurnGo -= (u.Turn * 150 + u.TurnGo * 12) * dt; u.Turn += u.TurnGo * dt; float round = u.Turn.Length(); if (round > 0.001f) basis = new Basis(u.Turn / round, round) * basis;
         u.JoltGo -= (u.Jolt * 170 + u.JoltGo * 13) * dt; u.Jolt += u.JoltGo * dt; float far = u.Jolt.Length();
-        if (far < 0.003f && u.JoltGo.LengthSquared() < 0.01f) { u.Jolt = u.JoltGo = Vector3.Zero; return; }
+        if (far < 0.003f && u.JoltGo.LengthSquared() < 0.01f && round < 0.003f && u.TurnGo.LengthSquared() < 0.01f) { u.Jolt = u.JoltGo = u.Turn = u.TurnGo = Vector3.Zero; return; }
         if (far > 0.001f) basis = new Basis(Vector3.Up.Cross(u.Jolt / far), far) * basis; at += u.Jolt * 0.6f + Vector3.Down * far * 0.15f;
     }
 
+    /// <summary>unit.gdshader dents and lights up the place that was hit. It gets the place as one number, 0 to 255 for each axis, below zero so that it cannot be mistaken for a dead one.</summary>
+    static float Wound(Vector3 p) { static float N(float v) => MathF.Round(Math.Clamp((v + 8) / 16, 0, 1) * 255); return -(N(p.X) + N(p.Y) * 256 + N(p.Z) * 65536 + 1); }
+
     public void Draw(float dt)
     {
-        Span<int> n = stackalloc int[6]; Span<int> men = stackalloc int[Soldier.Looks.Length * 2]; int ring = 0; men.Clear(); Span<int> all = stackalloc int[Soldier.Looks.Length]; all.Clear(); Vector3 ear = GetViewport().GetCamera3D()?.GlobalPosition ?? Vector3.Zero;
-        foreach (var b in battle.Bleeds) Knock(b);
+        Span<int> n = stackalloc int[7]; Span<int> men = stackalloc int[Soldier.Looks.Length * 2]; int ring = 0; men.Clear(); Span<int> all = stackalloc int[Soldier.Looks.Length]; all.Clear(); Vector3 ear = GetViewport().GetCamera3D()?.GlobalPosition ?? Vector3.Zero;
+        cryGap -= dt; foreach (var b in battle.Bleeds) { Knock(b); if (b.Player && !b.Last && b.Who.Radius > 0.85f && b.Who.Kind != Kind.Nest && cryGap <= 0) { cryGap = 0.55f; Voice(Sfx.Any(screeches), b.At, b.Who.Kind switch { Kind.Brute => 0.75f, Kind.Scorcher => 0.95f, _ => 1.15f }, -8f); } }
         foreach (var u in battle.Fallen) if (u.Bug) Dolls.Drop(u);
         Dolls.Tick(battle, dt, ear);
         foreach (var u in battle.Units)
         {
-            if (u.Lies != null) continue; // a ragdoll
+            if (u.Lies != null || u.Taken is { Wrapped: true }) continue; // a ragdoll, or in a cocoon
             int k = (int)u.Kind; bool man = u.Kind == Kind.Trooper, by = man && u.Pos.DistanceSquaredTo(ear) < Close * Close; int slot = man ? u.Look * 2 + (by ? 0 : 1) : 0;
             var mm = man ? by ? close[u.Look] : distant[u.Look] : crowd[u.Kind]; int here = man ? men[slot] : n[k];
             if (u.Possessed || here >= mm.InstanceCount) continue;
@@ -130,20 +140,28 @@ public partial class BattleView : Node3D
                 else at.Y -= fall * (u.Kind is Kind.Brute or Kind.Scorcher ? u.Kind == Kind.Brute ? 0.75f : 0.45f : 2.8f);
                 at.Y -= sink;
             }
-            at.Y += u.Air; if (u.Air > 0.05f) basis = new Basis(Vector3.Up.Cross(Battle.Flat(u.Fling) + Vector3.Right * 0.01f).Normalized(), u.Air * 1.6f) * basis;
+            if (u.Might > 0 && u.Bug && u.Kind != Kind.Nest) basis = basis.Scaled(Vector3.One * (1 + u.Might * 0.06f)); // the well-fed are bigger
+            at.Y += u.Air + u.High; if (u.Kind == Kind.Moth && u.Alive) basis *= new Basis(Vector3.Right, u.Cooldown > 0 ? -0.1f : 0.25f); if (u.Air > 0.05f) basis = new Basis(Vector3.Up.Cross(Battle.Flat(u.Fling) + Vector3.Right * 0.01f).Normalized(), u.Air * 1.6f) * basis;
             if (man)
             {
                 float size = 0.965f + u.Variety * 0.07f, tone = (0.84f + u.Variety * 7f % 1f * 0.26f) * (u.Charred ? 0.16f : 1), worn = u.Charred ? 0 : u.Alive ? 1 - u.Hp / u.MaxHp : 1;
                 var stand = new Transform3D(basis.Scaled(Vector3.One * size), at); var pose = soldiers[u.Look].Pose(u, dt); shade[u.Look].SetInstanceTransform(all[u.Look], stand); shade[u.Look].SetInstanceCustomData(all[u.Look]++, pose);
                 mm.SetInstanceTransform(here, stand); mm.SetInstanceCustomData(here, pose); mm.SetInstanceColor(here, new Color(tone, tone * (0.97f + u.Variety * 0.05f), tone * (0.93f + u.Variety * 0.09f), 1 - worn * 0.75f)); men[slot]++;
             }
-            else { mm.SetInstanceTransform(here, new Transform3D(basis, at)); mm.SetInstanceCustomData(here, new Color(u.Phase, u.Alive ? u.Moving : 0, u.Hurt * u.Hurt * (u.Mine ? 1 : 0.3f), u.Alive ? 0 : u.Charred ? 2 : 1)); n[k]++; }
+            else { mm.SetInstanceTransform(here, new Transform3D(basis, at)); mm.SetInstanceCustomData(here, new Color(u.Phase, u.Alive ? u.Moving : 0, u.Hurt * u.Hurt * (u.Mine ? 1 : 0.3f), u.Alive ? u.Hurt > 0 ? Wound(u.Struck) : 0 : u.Charred ? 2 : 1)); n[k]++; }
             if (u.Selected && u.Alive && !Inside && ring < rings.InstanceCount)
             {
                 rings.SetInstanceTransform(ring, new Transform3D(Basis.Identity, u.Pos + Vector3.Up * 0.12f));
                 rings.SetInstanceColor(ring++, new Color(1f, 0.25f, 0.1f).Lerp(new Color(0.25f, 0.95f, 1f), u.Hp / u.MaxHp));
             }
         }
+        int wrapped = 0; foreach (var c in battle.Captives) if (c.Wrapped)
+        {
+            // he struggles in there, less and less
+            float now = battle.Time + c.Who.Variety * 9, kick = MathF.Pow(MathF.Max(0, MathF.Sin(now * 2.3f)), 6) * (0.03f + 0.1f * c.Left / Battle.Digest) + c.Hurt * 0.06f;
+            cocoons.SetInstanceTransform(wrapped, new Transform3D(new Basis(Vector3.Up, c.Who.Yaw) * new Basis(Vector3.Right, MathF.Sin(now * 17) * kick) * Basis.FromScale(new Vector3(1 + kick, 1, 1 + kick)), c.Who.Pos)); cocoons.SetInstanceCustomData(wrapped++, new Color(0, 0, c.Hurt, 0));
+        }
+        cocoons.VisibleInstanceCount = wrapped;
         foreach (var (kind, mm) in crowd) mm.VisibleInstanceCount = n[(int)kind];
         for (int i = 0; i < soldiers.Length; i++) { close[i].VisibleInstanceCount = men[i * 2]; distant[i].VisibleInstanceCount = men[i * 2 + 1]; shade[i].VisibleInstanceCount = all[i]; }
         foreach (var place in Plan) if (ring < rings.InstanceCount) { rings.SetInstanceTransform(ring, new Transform3D(Basis.Identity, battle.Ground.Snap(place))); rings.SetInstanceColor(ring++, new Color(1f, 0.62f, 0.18f, 0.75f)); }
@@ -170,7 +188,7 @@ public partial class BattleView : Node3D
         {
             screechIn = 0.7f + GD.Randf() * 1.6f; Unit? loud = null; float close = 70f;
             foreach (var u in battle.Units) if (u.Bug && u.Alive && u.Roused && u.Kind != Kind.Nest && u.Pos.DistanceTo(ear) * (0.6f + GD.Randf()) is var d && d < close) { close = d; loud = u; }
-            if (loud != null) Voice(Sfx.Any(screeches), loud.Middle, loud.Kind switch { Kind.Brute => 0.6f, Kind.Slinger => 0.82f, Kind.Scorcher => 0.72f, _ => 1.05f }, -5f);
+            if (loud != null) Voice(Sfx.Any(screeches), loud.Middle, loud.Kind switch { Kind.Brute => 0.6f, Kind.Slinger => 0.82f, Kind.Scorcher => 0.72f, Kind.Moth => 1.4f, _ => 1.05f }, -5f);
         }
         gunGap -= dt;
         foreach (var s in battle.Shots)

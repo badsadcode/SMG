@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "name": "Colony marine's rifle",
+  "type": "rifle_pulse",
+  "style": "marine",
+  "seed": 1,
+  "params": {},
+  "mats": {},
+  "wear": 0.35,
+  "dirt": 0.2,
+  "detail": "mid",
+  "attachments": {
+    "cell": {
+      "type": "cell_box",
+      "params": {
+        "length": 0.12,
+        "window": 1
+      },
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff3b2a"
+        }
+      }
+    },
+    "stock": {
+      "type": "stock_collapsible"
+    },
+    "emitter": {
+      "type": "emitter_flare",
+      "params": {
+        "width": 1.7,
+        "length": 0.04
+      },
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff3b2a"
+        }
+      }
+    },
+    "under": {
+      "type": "foregrip"
+    },
+    "optic": {
+      "type": "sight_frame",
+      "params": {},
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff7a1f"
+        }
+      }
+    }
+  }
+}

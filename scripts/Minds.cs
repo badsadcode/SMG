@@ -51,7 +51,7 @@ public sealed partial class Battle
         if (u.Target is { Alive: false }) { if (u.Order == Order.Attack) Settle(u, u.Pos); u.Target = null; }
         if (u.Think <= 0)
         {
-            u.Think = 0.3f; if (u.Order != Order.Attack) u.Target = Choose(u, gear); Report(u);
+            u.Think = 0.3f; if (u.Order != Order.Attack) u.Target = Watched(u, gear) ?? Choose(u, gear); Report(u);
             if (u.Role == Role.Flamer) u.Prey = u.Order is Order.Advance or Order.Guard ? Nearest(u.Pos, Eye(u), 24, true) : null;
             u.Threat = Nearest(u.Pos, Eye(u), gear.Keep + 4, true); if (u.Threat?.Kind == Kind.Nest) u.Threat = null;
             u.Direct = u.March == null || Flat(u.Goal - u.Pos).Length() is var g && (g < 5 || g < 45 && Paths.Straight(u.Pos, u.Goal));
@@ -61,6 +61,8 @@ public sealed partial class Battle
         if (u.Cover is { Crew: true, Manned: true } gun && u.Threat is not { Alive: true }) { Face(u, new Vector3(MathF.Sin(gun.Site.Aim), 0, MathF.Cos(gun.Site.Aim)), 0.15f); return Vector3.Zero; } // busy with the gun until something comes too near
 
         bool inRange = u.Target != null && Flat(u.Target.Pos - u.Pos).Length() < gear.Range + u.Target.Radius && (u.Order != Order.Attack || Sees(u, u.Target));
+        if (u.Guide != null && Tail(u, inRange) is { } tail) return tail;
+        if (Pepper(u, gear, dt)) return Vector3.Zero;
         if (u.Order == Order.Attack && u.Target != null && !inRange) return Walk(u, u.Target.Pos, u.Speed);
         if (inRange && u.Order != Order.Run) { Engage(u, gear); return u.Order == Order.Hold || u.Inspired ? Vector3.Zero : KeepAway(u, gear); }
 
@@ -104,7 +106,7 @@ public sealed partial class Battle
     /// <summary>Backs away from what comes too near, still shooting. Whoever has cover stays in it.</summary>
     Vector3 KeepAway(Unit u, Gear gear)
     {
-        if (u.Threat is not { Alive: true } t || (u.Trenched || u.Kneel) && u.Hp > u.MaxHp * 0.35f) return Vector3.Zero;
+        if (u.Threat is not { Alive: true } t || t.Kind == Kind.Moth || (u.Trenched || u.Kneel) && u.Hp > u.MaxHp * 0.35f) return Vector3.Zero;
         Vector3 off = Flat(u.Pos - t.Pos); if (u.Order != Order.Guard && t.Kind != Kind.Brute) return Vector3.Zero; // sent forward means forward: only a brute is worth a step back
         float d = off.Length() - t.Radius, keep = gear.Keep * (u.Hp < u.MaxHp * 0.4f ? 1 : 0.7f); if (d > keep + (u.Moving > 0.2f ? 2 : 0) || d < 0.1f) return Vector3.Zero;
         Vector3 way = off.Normalized(); if (u.Order == Order.Guard && Flat(u.Pos + way * 2 - u.Post).Length() > Leash) return Vector3.Zero;
@@ -116,7 +118,7 @@ public sealed partial class Battle
         Face(u, u.Target!.Pos - u.Pos, 0.2f); if (u.Cooldown > 0) return;
         u.Cooldown = gear.Every * (0.82f + rng.NextSingle() * 0.36f); u.Fired = 0; float far = u.Pos.DistanceTo(u.Target.Pos);
         if (u.Role == Role.Flamer) { Vector3 tip = Muzzle(u); Spray(tip, u.Target.Middle + Vector3.Up * 0.2f - tip, gear.Range + 1, Touch, false); return; }
-        bool hit = rng.NextSingle() < gear.Aim - far * 0.011f - (u.Moving > 0.3f ? 0.12f : 0) + (u.Inspired ? 0.12f : 0) || u.Target.Kind != Kind.Skitter;
+        bool hit = rng.NextSingle() < gear.Aim - far * 0.011f - (u.Moving > 0.3f ? 0.12f : 0) + (u.Inspired ? 0.12f : 0) || u.Target.Kind is not (Kind.Skitter or Kind.Moth);
         Vector3 aim = u.Target.Middle + (hit ? Vector3.Zero : new Vector3(rng.NextSingle() - 0.5f, rng.NextSingle() - 0.3f, rng.NextSingle() - 0.5f) * 2.5f);
         Shots.Add(new Shot(Muzzle(u), aim, false)); if (hit) Hurt(u.Target, gear.Damage, aim - u.Pos);
         if (u.Role == Role.Grenadier && u.Lob <= 0 && far is > 9f and < 26f) { u.Lob = 1; if (Company(u.Target.Pos, 4.5f) >= 4) { u.Lob = 8f + rng.NextSingle() * 3f; Lob(u, u.Target.Pos); } }

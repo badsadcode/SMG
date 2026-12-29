@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Corporate security SMG",
+  "type": "smg_tactical",
+  "style": "security",
+  "seed": 1,
+  "params": {},
+  "mats": {},
+  "wear": 0.35,
+  "dirt": 0.2,
+  "detail": "mid",
+  "attachments": {
+    "cell": {
+      "type": "cell_slab",
+      "params": {
+        "length": 0.13
+      },
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff7a1f"
+        }
+      }
+    },
+    "optic": {
+      "type": "sight_frame",
+      "params": {},
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff7a1f"
+        }
+      }
+    },
+    "emitter": {
+      "type": "emitter_shroud",
+      "params": {},
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff7a1f"
+        }
+      }
+    }
+  }
+}

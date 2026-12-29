@@ -32,7 +32,8 @@ public sealed class Soldier
 {
     public static readonly string[] Looks = { "rifle", "rifle_b", "gunner", "marksman", "grenadier", "medic", "flamer" };
     public const float Rate = 20f; static readonly Dictionary<string, Soldier> loaded = new();
-    public ArrayMesh Near = null!, Far = null!;
+    /// <summary>With AvatarLab's own simple guns, and with the detailed ones, see Guns.cs.</summary>
+    public ArrayMesh Near = null!, Far = null!, NearFine = null!, FarFine = null!;
     public readonly Dictionary<string, (int Row, int Count, float Length)> Clips = new();
 
     public static string Path(string look) => $"res://assets/troops/{look}.glb";
@@ -44,11 +45,12 @@ public sealed class Soldier
         if (loaded.TryGetValue(look, out var ready)) return ready;
         var s = loaded[look] = new Soldier(); var scene = GD.Load<PackedScene>(Path(look)).Instantiate<Node3D>(); stage.AddChild(scene); scene.Visible = false;
         var sk = (Skeleton3D)scene.FindChildren("*", "Skeleton3D", true, false)[0]; var player = (AnimationPlayer)scene.FindChildren("*", "AnimationPlayer", true, false)[0];
-        var parts = scene.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToList(); int bones = sk.GetBoneCount(); var back = new Transform3D[bones]; Array.Fill(back, Transform3D.Identity);
+        var parts = scene.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToList(); int bones = sk.GetBoneCount(); var back = new Transform3D[bones]; Array.Fill(back, Transform3D.Identity); bool Bare(MeshInstance3D p) => !p.Name.ToString().StartsWith("Held");
         s.Near = Join(parts.Where(p => p.Name.ToString().Contains("LOD0")), sk, back); s.Far = Join(parts.Where(p => p.Name.ToString().Contains("LOD1")), sk, back);
+        s.NearFine = Join(parts.Where(p => p.Name.ToString().Contains("LOD0") && Bare(p)), sk, back); s.FarFine = Join(parts.Where(p => p.Name.ToString().Contains("LOD1") && Bare(p)), sk, back); var gun = Gun.Of(look); var hold = new Hold(sk, gun);
         Transform3D place = Transform3D.Identity; for (Node n = sk; n != scene; n = n.GetParent()) if (n is Node3D at) place = at.Transform * place;
 
-        var rows = new List<float>(); int row = 0;
+        List<float> rows = new(), fine = new(); int row = 0;
         foreach (string clip in player.GetAnimationList())
         {
             float length = (float)player.GetAnimation(clip).Length; int count = (int)MathF.Ceiling(length * Rate) + 1; s.Clips[clip] = (row, count, length); player.Play(clip);
@@ -57,18 +59,25 @@ public sealed class Soldier
             for (int f = 0; f < count; f++, row++)
             {
                 player.Seek(length * f / (count - 1) * 0.9999f, true); Transform3D stay = new Transform3D(Basis.Identity, -travel * f / (count - 1)) * place;
-                for (int b = 0; b < bones; b++)
+                void Write(List<float> to)
                 {
-                    Transform3D m = stay * sk.GetBoneGlobalPose(b) * back[b];
-                    rows.AddRange(new[] { m.Basis.X.X, m.Basis.Y.X, m.Basis.Z.X, m.Origin.X, m.Basis.X.Y, m.Basis.Y.Y, m.Basis.Z.Y, m.Origin.Y, m.Basis.X.Z, m.Basis.Y.Z, m.Basis.Z.Z, m.Origin.Z });
+                    for (int b = 0; b < bones; b++)
+                    {
+                        Transform3D m = stay * sk.GetBoneGlobalPose(b) * back[b];
+                        to.AddRange(new[] { m.Basis.X.X, m.Basis.Y.X, m.Basis.Z.X, m.Origin.X, m.Basis.X.Y, m.Basis.Y.Y, m.Basis.Z.Y, m.Origin.Y, m.Basis.X.Z, m.Basis.Y.Z, m.Basis.Z.Z, m.Origin.Z });
+                    }
                 }
+                Write(rows); hold.Remember(); if (!clip.StartsWith("death")) hold.Reach(); Write(fine); hold.Forget(); // the detailed gun is held elsewhere
             }
         }
-        var bytes = new byte[rows.Count * 4]; Buffer.BlockCopy(rows.ToArray(), 0, bytes, 0, bytes.Length);
-        var skin = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/troop.gdshader") }; skin.SetShaderParameter("poses", ImageTexture.CreateFromImage(Image.CreateFromData(bones * 3, row, false, Image.Format.Rgbaf, bytes)));
-        if (parts[0].Mesh.SurfaceGetMaterial(0) is BaseMaterial3D m0) { skin.SetShaderParameter("colour", m0.AlbedoTexture); skin.SetShaderParameter("bumps", m0.NormalTexture); skin.SetShaderParameter("surface", m0.RoughnessTexture); skin.SetShaderParameter("light", m0.EmissionTexture); }
-        s.Near.SurfaceSetMaterial(0, skin); s.Far.SurfaceSetMaterial(0, skin); scene.QueueFree(); return s;
+        ImageTexture Poses(List<float> from) { var bytes = new byte[from.Count * 4]; Buffer.BlockCopy(from.ToArray(), 0, bytes, 0, bytes.Length); return ImageTexture.CreateFromImage(Image.CreateFromData(bones * 3, row, false, Image.Format.Rgbaf, bytes)); }
+        ShaderMaterial Skin(ImageTexture poses) { var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/troop.gdshader") }; m.SetShaderParameter("poses", poses); return m; }
+        ImageTexture usual = Poses(rows), other = Poses(fine); ShaderMaterial skin = Skin(usual), skinFine = Skin(other);
+        if (parts[0].Mesh.SurfaceGetMaterial(0) is BaseMaterial3D m0) { Dress(skin, m0); Dress(skinFine, m0); }
+        s.Near.SurfaceSetMaterial(0, skin); s.Far.SurfaceSetMaterial(0, skin); s.NearFine.SurfaceSetMaterial(0, skinFine); s.FarFine.SurfaceSetMaterial(0, skinFine);
+        gun.Add(s.NearFine, 1, hold.Socket, back[hold.Socket], Skin(other)); gun.Add(s.FarFine, 2, hold.Socket, back[hold.Socket], Skin(other)); scene.QueueFree(); return s;
     }
+    public static void Dress(ShaderMaterial skin, BaseMaterial3D from) { skin.SetShaderParameter("colour", from.AlbedoTexture); skin.SetShaderParameter("bumps", from.NormalTexture); skin.SetShaderParameter("surface", from.RoughnessTexture); skin.SetShaderParameter("light", from.EmissionTexture); }
 
     /// <summary>Body, face and weapon as one surface, with bones and weights where the shader can read them.</summary>
     static ArrayMesh Join(IEnumerable<MeshInstance3D> parts, Skeleton3D sk, Transform3D[] back)
@@ -87,11 +96,16 @@ public sealed class Soldier
                 foreach (int i in a[(int)Mesh.ArrayType.Index].AsInt32Array()) idx.Add(first + i);
             }
         }
+        var mesh = new ArrayMesh(); Surface(mesh, pos, nor, tan, uv, who.ToArray(), how.ToArray(), idx); return mesh;
+    }
+
+    public static void Surface(ArrayMesh mesh, List<Vector3> pos, List<Vector3> nor, List<float> tan, List<Vector2> uv, float[] who, float[] how, List<int> idx)
+    {
         var all = new Godot.Collections.Array(); all.Resize((int)Mesh.ArrayType.Max);
         all[(int)Mesh.ArrayType.Vertex] = pos.ToArray(); all[(int)Mesh.ArrayType.Normal] = nor.ToArray(); all[(int)Mesh.ArrayType.Tangent] = tan.ToArray(); all[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
-        all[(int)Mesh.ArrayType.Custom0] = who.ToArray(); all[(int)Mesh.ArrayType.Custom1] = how.ToArray(); all[(int)Mesh.ArrayType.Index] = idx.ToArray();
-        var mesh = new ArrayMesh(); long full = (long)Mesh.ArrayCustomFormat.RgbaFloat;
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, all, null, null, (Mesh.ArrayFormat)(full << (int)Mesh.ArrayFormat.FormatCustom0Shift | full << (int)Mesh.ArrayFormat.FormatCustom1Shift)); return mesh;
+        all[(int)Mesh.ArrayType.Custom0] = who; all[(int)Mesh.ArrayType.Custom1] = how; all[(int)Mesh.ArrayType.Index] = idx.ToArray();
+        long full = (long)Mesh.ArrayCustomFormat.RgbaFloat;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, all, null, null, (Mesh.ArrayFormat)(full << (int)Mesh.ArrayFormat.FormatCustom0Shift | full << (int)Mesh.ArrayFormat.FormatCustom1Shift));
     }
 
     /// <summary>Which picture row shows this unit now. Keeps the last one for a moment, so clips flow into each other.</summary>

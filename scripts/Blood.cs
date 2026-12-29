@@ -89,7 +89,7 @@ public partial class Blood : Node3D
     public void Spill(Bleed b, bool near)
     {
         if (Settings.Gore.Index == 0) return;
-        int k = Sort(b.Who.Kind); Vector3 way = Battle.Flat(b.Way); way = way.LengthSquared() > 0.001f ? way.Normalized() : new Basis(Vector3.Up, GD.Randf() * 6.28f).Z; float turn = MathF.Atan2(way.Z, way.X), big = b.Who.Kind switch { Kind.Trooper => 0.95f, Kind.Skitter => 1f, Kind.Slinger => 1.25f, Kind.Brute => 3f, _ => 5f }; var ink = Inks[k];
+        int k = Sort(b.Who.Kind); Vector3 way = Battle.Flat(b.Way); way = way.LengthSquared() > 0.001f ? way.Normalized() : new Basis(Vector3.Up, GD.Randf() * 6.28f).Z; float turn = MathF.Atan2(way.Z, way.X), big = b.Who.Kind switch { Kind.Trooper => 0.95f, Kind.Skitter or Kind.Moth => 1f, Kind.Slinger => 1.25f, Kind.Brute => 3f, _ => 5f }; var ink = Inks[k];
         Vector3 At(float a, float d) => b.Who.Pos + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * d;
         if (b.Last)
         {
@@ -99,8 +99,9 @@ public partial class Blood : Node3D
             if (pools.Count < 200) pools.Add((b.Who.Pos + way * 0.3f, big * 0.8f, ink, 0, 0));
         }
         else if (GD.Randf() < 0.4f) { float a = turn + (GD.Randf() - 0.5f) * 0.7f, size = 0.4f + GD.Randf() * 0.5f; Paint(At(a, 0.4f + size * 1.5f), size, a, 1.9f, 4 + (int)(GD.Randi() % 2), ink, 0.75f); }
-        if (!near || !b.Last && GD.Randf() > b.Much) return;
-        Vector3 aim = (way + Vector3.Up * (b.Last ? 0.75f : 0.35f)).Normalized(); var turned = new Basis(Vector3.Up.Cross(aim).Normalized(), aim.Cross(Vector3.Up.Cross(aim).Normalized()), aim); float full = b.Last ? MathF.Min(1.9f, 0.8f + big * 0.35f) : 0.55f;
+        if (!near || !b.Last && !b.Player && GD.Randf() > b.Much) return;
+        bool broad = !b.Last && big > 1.1f; if (broad) way = -way; // it sprays back out of a big body, or nobody would see it
+        Vector3 aim = (way + Vector3.Up * (b.Last ? 0.75f : 0.35f)).Normalized(); var turned = new Basis(Vector3.Up.Cross(aim).Normalized(), aim.Cross(Vector3.Up.Cross(aim).Normalized()), aim); float full = b.Last ? MathF.Min(1.9f, 0.8f + big * 0.35f) : broad && b.Player ? 0.7f : 0.55f;
         var p = sprays[k][nextSpray[k]++ % sprays[k].Length]; p.Transform = new Transform3D(turned.Scaled(Vector3.One * full), b.At); p.Restart();
         if (b.Last && k > 0 && goo.Length > 0 && Time.GetTicksMsec() - lastSquelch > 110) { lastSquelch = Time.GetTicksMsec(); var q = squelch[nextSquelch++ % squelch.Length]; q.Stream = Sfx.Any(goo); q.Position = b.At; q.PitchScale = (big > 2 ? 0.7f : 1) * (0.88f + GD.Randf() * 0.24f); q.Play(); }
         if (b.Last) { var m = mists[k][nextMist[k]++ % mists[k].Length]; m.Transform = new Transform3D(turned.Scaled(Vector3.One * full), b.At); m.Restart(); }

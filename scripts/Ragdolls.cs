@@ -48,7 +48,7 @@ public partial class Ragdolls : Node3D
         Vector3 speed = ahead * u.Moving * u.Speed * 0.6f + (heavy ? Vector3.Zero : u.Fling * 0.9f) + blow * (heavy ? 1.6f : 4.5f) + Vector3.Up * (u.Kind == Kind.Brute ? 3.2f : u.Kind == Kind.Scorcher ? 5.5f : u.Charred ? 0.6f : 1.8f);
         Vector3 spin = Vector3.Up.Cross(away + Battle.Flat(u.Fling) * 0.08f) * (heavy ? 1.4f : 5f) + new Vector3(R(), R(), R()) * (heavy ? 1.8f : 4f);
         if (u.Kind == Kind.Brute) spin += ahead * (R() > 0 ? 1.6f : -1.6f); // rolls over to one side, or it would just stay on its feet
-        var from = new Transform3D(new Basis(Vector3.Up, u.Yaw), u.Pos + Vector3.Up * (u.Air + 0.12f)); Floor(u.Pos);
+        var from = new Transform3D(new Basis(Vector3.Up, u.Yaw), u.Pos + Vector3.Up * (u.Air + u.High + 0.12f)); Floor(u.Pos);
         var d = new Doll { Who = u, Loose = new Node3D(), Bodies = new RigidBody3D[c.Shapes.Length], Lies = new Transform3D[c.Shapes.Length] }; AddChild(d.Loose);
         for (int i = 0; i < d.Bodies.Length; i++)
         {

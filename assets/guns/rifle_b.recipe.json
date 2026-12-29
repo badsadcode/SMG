@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "name": "Prototype beam rifle",
+  "type": "rifle_sleek",
+  "style": "prototype",
+  "seed": 1,
+  "params": {},
+  "mats": {},
+  "wear": 0.35,
+  "dirt": 0.2,
+  "detail": "mid",
+  "attachments": {
+    "cell": {
+      "type": "cell_slab",
+      "params": {
+        "length": 0.075
+      },
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff7a1f"
+        }
+      }
+    },
+    "optic": {
+      "type": "sight_frame",
+      "params": {},
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff7a1f"
+        }
+      }
+    }
+  }
+}

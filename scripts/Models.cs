@@ -61,6 +61,40 @@ public static class Models
         return k;
     }
 
+    /// <summary>A lantern moth: four broad wings, a lamp for a belly and a sting under it. Its middle is at y = 0, because it flies.</summary>
+    public static MeshKit Moth()
+    {
+        var k = new MeshKit(); Color fur = new(0.34f, 0.16f, 0.24f), wing = new(0.72f, 0.36f, 0.2f), vein = new(0.95f, 0.72f, 0.42f);
+        k.Set(fur, 0.8f).Ball(new(0, 0, 0.2f), new(0.24f, 0.22f, 0.36f), 12, 7).Ball(new(0, 0.02f, 0.62f), new(0.17f, 0.15f, 0.18f)); k.Set(Amber, 0.2f, 2.6f).Ball(new(0, -0.06f, -0.42f), new(0.2f, 0.2f, 0.46f), 12, 8);
+        for (int i = 0; i < 3; i++) k.Set(fur, 0.6f).Ball(new(0, -0.05f, -0.22f - i * 0.22f), new(0.225f - i * 0.025f, 0.225f - i * 0.025f, 0.045f), 12, 5);
+        k.Set(Joint, 0.3f).Limb(new(0, -0.1f, -0.85f), new(0, -0.42f, -0.98f), 0.05f, 0.006f);
+        foreach (int s in new[] { -1, 1 })
+        {
+            k.Set(Amber, 0.3f, 1.8f).Ball(new(s * 0.11f, 0.06f, 0.75f), Vector3.One * 0.055f, 6, 4); k.Set(vein, 0.5f).Limb(new(s * 0.06f, 0.14f, 0.7f), new(s * 0.3f, 0.36f, 1.05f), 0.02f, 0.008f, 5);
+            for (int i = 0; i < 2; i++) k.Set(Joint, 0.4f).Limb(new(s * 0.14f, -0.16f, 0.35f - i * 0.25f), new(s * 0.24f, -0.5f, 0.2f - i * 0.3f), 0.03f, 0.01f, 5);
+            foreach (bool front in new[] { true, false })
+            {
+                // the hind wings follow the front ones a little later
+                Vector3 root = new(s * 0.14f, 0.1f, front ? 0.32f : 0.05f); float reach = front ? 1.5f : 1.05f, sweep = front ? 0.28f : -0.5f; var turn = new Basis(Vector3.Up, -s * sweep);
+                k.StepPhase = front ? 0 : -0.7f; k.Swing = p => Math.Clamp((MathF.Abs(p.X) - 0.14f) / 1.5f, 0, 1); k.Part(root);
+                k.Set(wing, 0.55f).Ball(root + turn * new Vector3(s * reach * 0.52f, 0, 0), new(reach * 0.52f, 0.018f, front ? 0.36f : 0.4f), 14, 6, 0, 1, turn);
+                k.Set(vein, 0.5f, 0.25f).Limb(root, root + turn * new Vector3(s * reach, 0.01f, 0.1f), 0.035f, 0.012f, 5); k.Set(Amber, 0.3f, 1.5f).Ball(root + turn * new Vector3(s * reach * 0.68f, 0, 0), new(0.13f, 0.03f, 0.13f), 9, 5, 0, 1, turn);
+            }
+            k.Swing = _ => 0; k.StepPhase = 0; k.Body();
+        }
+        return k;
+    }
+
+    /// <summary>Somebody is in there: threads round a pale skin, tied to the ground, and the light of a visor.</summary>
+    public static MeshKit Cocoon()
+    {
+        var k = new MeshKit(); var r = new Random(3); Color silk = new(0.78f, 0.7f, 0.56f), thread = new(0.9f, 0.84f, 0.7f);
+        k.Set(silk, 0.45f, 0.1f).Ball(new(0, 1.12f, 0), new(0.52f, 1.12f, 0.46f), 18, 14); k.Set(new Color(0.25f, 0.95f, 1f), 0.2f, 1.6f).Ball(new(0, 1.68f, 0.31f), new(0.17f, 0.08f, 0.08f), 10, 6);
+        for (int i = 0; i < 9; i++) k.Set(thread, 0.4f).Ball(new(0, 0.3f + i * 0.2f, 0), new Vector3(0.55f, 0, 0.49f) * MathF.Sqrt(MathF.Max(0.05f, 1 - MathF.Pow((0.3f + i * 0.2f - 1.12f) / 1.16f, 2))) + Vector3.Up * 0.03f, 16, 4, 0, 1, new Basis(new Vector3(r.NextSingle() - 0.5f, 0, r.NextSingle() - 0.5f).Normalized(), 0.35f));
+        for (int i = 0; i < 7; i++) { float a = i / 7f * Mathf.Tau + r.NextSingle() * 0.4f, h = 0.7f + r.NextSingle() * 1.1f, d = 1f + r.NextSingle() * 0.5f; k.Set(thread, 0.4f).Limb(new(MathF.Sin(a) * 0.4f, h, MathF.Cos(a) * 0.36f), new(MathF.Sin(a) * d, 0, MathF.Cos(a) * d), 0.035f, 0.05f, 5); }
+        k.Set(Amber, 0.3f, 1.2f).Ball(new(0, 0.12f, 0), new(0.6f, 0.16f, 0.55f), 12, 5); return k;
+    }
+
     public static MeshKit Nest()
     {
         var k = new MeshKit(); var r = new Random(5);

@@ -40,7 +40,7 @@ public partial class Menu : CanvasLayer
 
     // ---- pages ----
 
-    void Page(Action? leave) { foreach (var c in root.GetChildren()) { root.RemoveChild(c); c.QueueFree(); } rows.Clear(); speed = null; back = leave; root.Visible = true; }
+    void Page(Action? leave) { foreach (var c in root.GetChildren()) { root.RemoveChild(c); c.QueueFree(); } rows.Clear(); asked = null; speed = null; back = leave; root.Visible = true; }
     void Close() { root.Visible = false; back = null; }
 
     static Label Words(string text, int size, Color c) { var l = new Label { Text = text, LabelSettings = new LabelSettings { FontSize = size, FontColor = c, ShadowColor = new Color(0, 0, 0, 0.7f), ShadowOffset = new Vector2(1, 2) } }; return l; }
@@ -74,7 +74,7 @@ public partial class Menu : CanvasLayer
     {
         Page(() => { Settings.Save(); leave(); }); var panel = new PanelContainer(); root.AddChild(panel); panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide); panel.OffsetLeft = 24; panel.OffsetTop = 24; panel.OffsetBottom = -24; panel.OffsetRight = 804;
         var all = new VBoxContainer(); all.AddThemeConstantOverride("separation", 12); panel.AddChild(all); var tabs = new HBoxContainer(); tabs.AddThemeConstantOverride("separation", 8); all.AddChild(tabs);
-        Button? first = null; foreach (string name in Settings.Tabs) { var b = Push(name, () => { if (tab == name) return; tab = name; ShowOptions(leave); }, name.Length > 12 ? 230 : 156, 44, 17); if (name == tab) { b.AddThemeColorOverride("font_color", Cyan); b.AddThemeColorOverride("font_focus_color", Cyan); b.AddThemeStyleboxOverride("normal", root.Theme.GetStylebox("pressed", "Button")); first = b; } tabs.AddChild(b); }
+        Button? first = null; foreach (string name in Settings.Tabs) { var b = Push(name, () => { if (tab == name) return; tab = name; ShowOptions(leave); }, name.Length > 12 ? 172 : 128, 44, 16); if (name == tab) { b.AddThemeColorOverride("font_color", Cyan); b.AddThemeColorOverride("font_focus_color", Cyan); b.AddThemeStyleboxOverride("normal", root.Theme.GetStylebox("pressed", "Button")); first = b; } tabs.AddChild(b); }
 
         if (tab is "Graphics" or "Effects")
         {
@@ -84,6 +84,7 @@ public partial class Menu : CanvasLayer
         }
         all.AddChild(new HSeparator()); var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true }; all.AddChild(scroll); var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; list.AddThemeConstantOverride("separation", 6); scroll.AddChild(list);
         foreach (var o in Settings.All) if (o.Tab == tab) list.AddChild(Row(o));
+        if (tab == Settings.C) foreach (var part in new[] { Keys.OnFoot, Keys.Above, Keys.Both }) { list.AddChild(Words(part, 19, Amber)); foreach (var k in Keys.All) if (k.Where == part) list.AddChild(Row(k)); }
         all.AddChild(new HSeparator()); var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 10); all.AddChild(foot); foot.AddChild(Push("Back", () => back?.Invoke(), 150, 44, 18)); foot.AddChild(Push("Reset this page", () => { Settings.Reset(tab); Refresh(); }, 180, 44, 16)); foot.AddChild(speed = Words("", 15, Dim)); speed.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; speed.HorizontalAlignment = HorizontalAlignment.Right; speed.VerticalAlignment = VerticalAlignment.Center; speed.SizeFlagsVertical = Control.SizeFlags.Fill;
         first?.GrabFocus(); Refresh();
     }
@@ -105,6 +106,21 @@ public partial class Menu : CanvasLayer
         }
         return line;
     }
+    // ---- keys ----
+    Keys.Bind? asked; string? no;
+    Control Row(Keys.Bind k)
+    {
+        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, 42), Name = "key_" + k.Act }; line.AddThemeConstantOverride("separation", 10); var name = Words(k.Name, 17, Ink); name.CustomMinimumSize = new Vector2(372, 0); name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; line.AddChild(name);
+        var b = Push("", () => { asked = k; no = null; Refresh(); }, 290, 38, 16); line.AddChild(b); rows.Add(() => { b.Text = asked == k ? no ?? "Press a key, Esc keeps it" : Keys.Name(k.Act); b.AddThemeColorOverride("font_color", asked == k ? Amber : k.Code != k.Usual ? Cyan : Ink); }); return line;
+    }
+
+    /// <summary>Before anybody else gets it: the next key or mouse button is the answer.</summary>
+    public override void _Input(InputEvent e)
+    {
+        if (asked is not { } k || !Open) return; if (e is not (InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })) return;
+        GetViewport().SetInputAsHandled(); if (e is InputEventKey { Keycode: Key.Escape } || (no = Keys.Set(k.Act, e)) == null) asked = null; Refresh();
+    }
+
     void Refresh() { foreach (var r in rows) r(); }
 
     // ---- while it runs ----

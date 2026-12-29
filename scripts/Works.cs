@@ -45,7 +45,7 @@ public sealed class Works
 
     public Works(Battle b) { battle = b; Crates.AddRange(b.Ground.Ruins.Crates); }
 
-    public void Earn(Kind dead) => Salvage += dead switch { Kind.Skitter => 1, Kind.Slinger => 3, Kind.Scorcher => 4, Kind.Brute => 8, Kind.Nest => 60, _ => 0 };
+    public void Earn(Kind dead) => Salvage += dead switch { Kind.Skitter => 1, Kind.Moth => 2, Kind.Slinger => 3, Kind.Scorcher => 4, Kind.Brute => 8, Kind.Nest => 60, _ => 0 };
 
     /// <summary>Why it cannot go here, or null if it can.</summary>
     public string? Problem(Work w, Vector3 at, float yaw)
@@ -116,7 +116,7 @@ public sealed class Works
         foreach (var s in Sites) foreach (var c in s.Covers)
         {
             if (c.Crew != crew || c.Who is { Alive: true } w && w.Cover == c) continue;
-            Unit? best = null; float near = reach; foreach (var u in battle.Units) if (!u.Bug && u.Alive && u.Order == Order.Guard && (u.Cover == null || crew && !u.Cover.Crew) && !u.Possessed && !u.Panic && u.Role != Role.Medic && Battle.Flat(u.Post - c.Spot).Length() is var d && d < near) { near = d; best = u; }
+            Unit? best = null; float near = reach; foreach (var u in battle.Units) if (!u.Bug && u.Alive && u.Order == Order.Guard && u.Guide == null && (u.Cover == null || crew && !u.Cover.Crew) && !u.Possessed && !u.Panic && u.Role != Role.Medic && Battle.Flat(u.Post - c.Spot).Length() is var d && d < near) { near = d; best = u; }
             c.Who = best; if (best != null) { best.Leave(); c.Who = best; best.Cover = c; }
         }
     }
@@ -144,7 +144,7 @@ public sealed class Works
             s.Think = 0.5f; s.Target = null; int most = 2; Unit? nest = null; int step = Math.Max(1, battle.Bugs / 60), k = 0;
             foreach (var u in battle.Units)
             {
-                if (!u.Bug || !u.Alive || u.Kind != Kind.Nest && k++ % step != 0 || Battle.Flat(u.Pos - s.Pos).Length() is var d && (d < MortarNear || d > MortarFar) || !battle.Spotted(u.Pos)) continue;
+                if (!u.Bug || !u.Alive || u.Kind == Kind.Moth || u.Kind != Kind.Nest && k++ % step != 0 || Battle.Flat(u.Pos - s.Pos).Length() is var d && (d < MortarNear || d > MortarFar) || !battle.Spotted(u.Pos)) continue;
                 if (u.Kind == Kind.Nest) { nest ??= u; continue; }
                 int many = battle.Company(u.Pos, 6) + (u.Kind == Kind.Brute ? 3 : 0); if (many > most) { most = many; s.Target = u; }
             }

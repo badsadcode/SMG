@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "name": "Magnetic sniper rifle",
+  "type": "rifle_magnetic",
+  "style": "sniper",
+  "seed": 1,
+  "params": {},
+  "mats": {},
+  "wear": 0.35,
+  "dirt": 0.2,
+  "detail": "mid",
+  "attachments": {
+    "cell": {
+      "type": "cell_slab",
+      "params": {
+        "length": 0.08
+      },
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff2d2d"
+        }
+      }
+    },
+    "optic": {
+      "type": "sight_smart",
+      "params": {
+        "length": 0.22
+      },
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff2d2d"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "name": "Squad support gun",
+  "type": "gun_squad",
+  "style": "support",
+  "seed": 1,
+  "params": {},
+  "mats": {},
+  "wear": 0.35,
+  "dirt": 0.2,
+  "detail": "mid",
+  "attachments": {
+    "cell": {
+      "type": "cell_slab",
+      "params": {
+        "length": 0.12,
+        "rake": 0,
+        "window": 1
+      },
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#8fe6ff"
+        }
+      }
+    },
+    "optic": {
+      "type": "sight_frame",
+      "params": {},
+      "mats": {
+        "glow": {
+          "type": "glow",
+          "color": "#ff7a1f"
+        }
+      }
+    }
+  }
+}

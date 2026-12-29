@@ -74,7 +74,7 @@ public sealed class Drops
         foreach (var z in Zones)
         {
             if (z.Men >= Zone.Needed && z.Bugs == 0) z.Hold = MathF.Min(1, z.Hold + dt / 6); else if (z.Bugs > 0 && z.Men == 0) z.Hold = MathF.Max(0, z.Hold - dt / 8);
-            if (!z.Ours && z.Hold >= 1) { z.Ours = true; News.Add($"Drop zone {z.Name} secured: C calls the dropship"); } else if (z.Ours && z.Hold <= 0) { z.Ours = false; News.Add($"Drop zone {z.Name} lost"); }
+            if (!z.Ours && z.Hold >= 1) { z.Ours = true; News.Add($"Drop zone {z.Name} secured: {Keys.Name(Act.Dropship)} calls the dropship"); } else if (z.Ours && z.Hold <= 0) { z.Ours = false; News.Add($"Drop zone {z.Name} lost"); }
         }
         if (Ship is { } s) Fly(s, dt);
         // whoever holds the zone fetches the crates
