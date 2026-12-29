@@ -94,9 +94,9 @@ public partial class Hud : Control
         bool blink = Time.GetTicksMsec() / 250 % 2 == 0; Color red = new(1f, 0.3f, 0.15f);
         foreach (var c in b.Captives)
         {
-            if (Game.See(c.Who.Pos + Vector3.Up * (c.Wrapped ? 3.1f : 1.9f)) is not { } at || at.Y < 34) continue;
+            if (Game.See(c.Who.Pos + Vector3.Up * (c.Wrapped ? 3.1f : 3.2f + c.Who.High)) is not { } at || at.Y < 34) continue;
             Color ink = c.Cut > 0 ? Cyan : (c.Wrapped ? c.Left < 12 : true) && blink ? red : Amber; DrawCircle(at, 13, new Color(0.08f, 0.09f, 0.1f, 0.85f)); DrawArc(at, 13, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * (c.Cut > 0 ? c.Cut : c.Wrapped ? c.Left / Battle.Digest : 1), 28, ink, 3, true); Icon("medic", at - Vector2.One * 8, 16, ink);
-            string what = c.Cut > 0 ? "Cutting him out" : c.Wrapped ? $"Cocoon  {MathF.Ceiling(c.Left):0} s" : "Dragged away"; if (inside && Game.Player is { } p) what += $"  {p.Pos.DistanceTo(c.Who.Pos):0} m"; Text(at + new Vector2(-90, 28), what, 13, ink, HorizontalAlignment.Center, 180);
+            string what = c.Cut > 0 ? "Cutting him out" : c.Wrapped ? $"Cocoon  {MathF.Ceiling(c.Left):0} s" : c.Hauler != null ? "Carried off" : "Falling"; if (inside && Game.Player is { } p) what += $"  {p.Pos.DistanceTo(c.Who.Pos):0} m"; Text(at + new Vector2(-90, 28), what, 13, ink, HorizontalAlignment.Center, 180);
         }
     }
 

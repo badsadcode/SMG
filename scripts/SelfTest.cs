@@ -67,9 +67,11 @@ public static class SelfTest
 
     static void Kidnaps()
     {
-        // a deadly bite, and the bug takes him along. Everybody else is far away.
-        (Battle, Unit, Unit) Taken() { var (q, who) = Quiet(12); var man = who[0]; Vector3 far = new(0, 0, -58); man.Pos = man.Post = man.Goal = q.Ground.Snap(far); man.Hp = 5; man.Cooldown = 99; q.Greed = 1; var bug = q.Spawn(Kind.Skitter, far + new Vector3(0, 0, 1.4f)); bug.Hp = bug.MaxHp = 9000; bug.Roused = true; Go(q, 1.5f); return (q, man, bug); }
-        var (b, m, thief) = Taken(); Check("a skitter takes a wounded trooper along", b.Captives.Count == 1 && !m.Alive && thief.Prize != null); b.Hurt(thief, 99999); Go(b, 1); Check("kill it and he is free", m.Alive && b.Captives.Count == 0 && b.Rescued == 1);
+        // a moth takes him along, healthy as he is. Everybody else is far away.
+        (Battle, Unit, Unit) Taken() { var (q, who) = Quiet(12); var man = who[0]; Vector3 far = new(0, 0, -58); man.Pos = man.Post = man.Goal = q.Ground.Snap(far); man.Cooldown = 99; var bug = q.Spawn(Kind.Moth, far + new Vector3(0, 0, 4)); bug.Hp = bug.MaxHp = 9000; bug.High = 4; bug.Roused = true; for (int i = 0; i < 90 && q.Captives.Count == 0; i++) q.Step(1 / 30f); Go(q, 1); return (q, man, bug); }
+        var (b, m, thief) = Taken(); Check($"a moth carries a trooper off ({m.High:0.0} m up)", b.Captives.Count == 1 && !m.Alive && thief.Prize != null && m.High > 1); b.Hurt(thief, 99999); Go(b, 0.2f); bool falls = !m.Alive && m.High > 0; Go(b, 2); Check("shoot it down, he falls and is free", falls && m.Alive && m.High == 0 && b.Captives.Count == 0 && b.Rescued == 1);
+        var (o, crew) = Quiet(1); crew[0].Hp = 5; crew[0].Cooldown = 99; var biter = o.Spawn(Kind.Skitter, crew[0].Pos + new Vector3(0, 0, 1.4f)); biter.Roused = true; Go(o, 3); Check("no other bug takes prisoners", crew[0].Hp <= 0 && o.Captives.Count == 0);
+        (o, crew) = Quiet(1); o.Lead(crew[0]); crew[0].Possessed = true; var fly = o.Spawn(Kind.Moth, crew[0].Pos + new Vector3(0, 0, 4)); fly.High = 4; fly.Roused = true; Go(o, 6); Check($"a player is only nipped ({crew[0].MaxHp - crew[0].Hp:0} damage in 6 s)", o.Captives.Count == 0 && crew[0].Hp < crew[0].MaxHp && crew[0].Hp > crew[0].MaxHp - 25);
         // without the thief, or it fetches the next one
         (b, m, thief) = Taken(); float t = 0; Go(b, 40, () => { if (!b.Captives.Exists(c => c.Wrapped)) t += 1 / 30f; else b.Units.Remove(thief); }); Check($"or it wraps him up next to a nest ({t:0} s)", b.Captives.Count == 1 && b.Captives[0].Wrapped && t < 30);
         var friend = b.Units.First(u => !u.Bug && u.Alive); friend.Pos = b.Ground.Snap(m.Pos + new Vector3(1.8f, 0, 0)); friend.Order = Order.Hold; friend.Goal = friend.Pos; Go(b, 4); Check("a friend next to the cocoon cuts him out", m.Alive && b.Rescued == 1);
@@ -92,9 +94,9 @@ public static class SelfTest
     {
         // a wall that stops everything on legs does not stop them, and riflemen can bring them down
         var (b, men) = Quiet(10); Vector3 m = men.Aggregate(Vector3.Zero, (x, u) => x + u.Pos) / 10; foreach (var (at, yaw) in b.Works.Line(Work.Sandbags, m + new Vector3(-9, 0, -5), m + new Vector3(9, 0, -5))) b.Works.Build(Work.Sandbags, at, yaw); Go(b, 9);
-        var moth = b.Spawn(Kind.Moth, m + new Vector3(0, 0, -30)); moth.Hp = moth.MaxHp = 90000; moth.Roused = true; float top = 0, low = 99, hp = men.Sum(u => u.Hp); int stings = 0; Go(b, 25, () => { float now = men.Sum(u => u.Hp); if (now < hp - 5) stings++; hp = now; top = MathF.Max(top, moth.High); if (b.Time > 14) low = MathF.Min(low, moth.High); });
-        Check($"a moth flies over sandbags and stings ({stings} times in 25 s, between {low:0.0} and {top:0.0} m high)", stings is >= 2 and <= 12 && top > 4 && low < 2.4f); Check("and troopers hit it", moth.Hp < moth.MaxHp - 60);
-        moth.Hp = 1; Go(b, 6); Check("a dead one comes down", !moth.Alive && moth.High == 0);
+        var moth = b.Spawn(Kind.Moth, m + new Vector3(0, 0, -30)); moth.Hp = moth.MaxHp = 90000; moth.Roused = true; float top = 0, last = moth.Hp, lost = 0; Go(b, 6, () => { top = MathF.Max(top, moth.High); lost += MathF.Max(0, last - moth.Hp); last = moth.Hp; });
+        Check($"a moth flies over sandbags and snatches somebody ({top:0.0} m high)", b.Captives.Count == 1 && moth.Prize != null && top > 4); Check($"the others shoot at it ({lost:0} damage)", lost > 60);
+        b.Hurt(moth, 999999); Go(b, 4); Check("a dead one comes down, and he is back", !moth.Alive && moth.High == 0 && b.Rescued == 1);
     }
 
     static void Fires()
@@ -131,7 +133,7 @@ public static class SelfTest
                 b.Step(1 / 30f); land.Fresh.Clear(); b.Shots.Clear(); b.Blasts.Clear(); b.Splats.Clear(); b.Bleeds.Clear(); b.Fallen.Clear(); steps++; foreach (var u in b.Units) if (!u.Bug && u.Alive) { alive++; if (u.Panic) afraid++; else if (u.Backing) back++; } most = Math.Max(most, b.Units.Count);
             }
             GD.Print($"{plan}: {(b.Won ? "won" : b.Lost ? "lost" : "undecided")} after {b.Time:0} s, {b.Troopers} troopers left, {b.Nests} nests, {b.Kills} kills, {afraid * 100f / Math.Max(1, alive):0.0} % panicking, {back * 100f / Math.Max(1, alive):0.0} % backing away, {clock.Elapsed.TotalMilliseconds / steps:0.00} ms a step, {most} units at most");
-            GD.Print($"   {b.Rescued} rescued, {b.Eaten} eaten, nests fed {string.Join(" ", b.Units.Where(u => u.Kind == Kind.Nest).Select(u => u.Might))}"); Check("everybody is on the map and on the ground", b.Units.All(u => float.IsFinite(u.Pos.X) && MathF.Abs(u.Pos.X) <= Terrain.Playable && MathF.Abs(u.Pos.Z) <= Terrain.Playable && MathF.Abs(u.Pos.Y - land.Height(u.Pos.X, u.Pos.Z)) < 0.01f));
+            GD.Print($"   {b.Snatched} snatched, {b.Wrapped} in cocoons, {b.Rescued} rescued, {b.Eaten} eaten, nests fed {string.Join(" ", b.Units.Where(u => u.Kind == Kind.Nest).Select(u => u.Might))}"); Check("everybody is on the map and on the ground", b.Units.All(u => float.IsFinite(u.Pos.X) && MathF.Abs(u.Pos.X) <= Terrain.Playable && MathF.Abs(u.Pos.Z) <= Terrain.Playable && MathF.Abs(u.Pos.Y - land.Height(u.Pos.X, u.Pos.Z)) < 0.01f));
         }
         if (seed != 1) return;
         land = new Terrain(7); var c = new Battle(land, 2); var squad = c.Units.Where(u => !u.Bug).Take(20).ToList(); c.Command(squad, Order.Run, new Vector3(-60, 0, 110));

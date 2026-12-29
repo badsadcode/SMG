@@ -4,12 +4,12 @@ using Godot;
 namespace SMG;
 
 /// <summary>
-/// Lantern moths, the bugs that fly. They circle over the troopers, dive at one, sting and climb away. Walls, sandbags and trenches do not stop them.
+/// Lantern moths, the bugs that fly. Nothing in the hive is faster. They circle over the troopers, dive at one and carry him off, see Cocoons.cs, but they hardly hurt anybody. Walls, sandbags and trenches do not stop them.
 /// A flyer's Pos is the spot on the ground below it, like everybody's, and High says how far above it flies.
 /// </summary>
 public sealed partial class Battle
 {
-    const float Sting = 13f, Ring = 10f; bool met;
+    const float Nip = 5f, Ring = 10f, Loaded = 9.5f, Hang = 0.95f; bool met;
     static float Cruise(Unit u) => 4.6f + u.Variety * 2.4f;
 
     Vector3 ThinkMoth(Unit u, float dt)
@@ -28,14 +28,19 @@ public sealed partial class Battle
                 want = way * u.Speed * 1.15f; if (d < Ring) high = 1.1f + (high - 1.1f) * MathF.Max(0, d - 1.5f) / Ring;
                 if (d < 1.4f && u.High < 2.3f)
                 {
-                    u.Cooldown = 2.8f + rng.NextSingle() * 1.6f; bool low = t.Trenched || t.Kneel; // cover halves what comes from the front, but this comes from above
-                    Hurt(t, Sting * (low ? 2 : 1) * (t.Possessed ? 0.6f : 1), to);
+                    u.Cooldown = 2.8f + rng.NextSingle() * 1.6f; if (!Seize(u, t)) Hurt(t, Nip, to); // too heavy, or they have enough for now
                 }
             }
         }
         else { Vector3 stroll = Flat(u.Goal - u.Pos); want = stroll.Length() < 1 ? Vector3.Zero : stroll.Normalized() * u.Speed * 0.4f; }
-        foreach (var k in Ground.Near(u.Pos + want * 0.5f)) if (!k.Low && !k.Field && k.Top - u.Pos.Y < 9) high = MathF.Max(high, k.Top - u.Pos.Y + 1); // over rocks and low walls, round towers
-        u.High = Mathf.MoveToward(u.High, high, dt * (high < u.High ? 7 : 5)); return want;
+        Fly(u, want, high, dt); return want;
+    }
+
+    /// <summary>Climbs or sinks towards a height, over rocks, low walls and round towers.</summary>
+    void Fly(Unit u, Vector3 want, float high, float dt)
+    {
+        foreach (var k in Ground.Near(u.Pos + want * 0.5f)) if (!k.Low && !k.Field && k.Top - u.Pos.Y < 9) high = MathF.Max(high, k.Top - u.Pos.Y + 1);
+        u.High = Mathf.MoveToward(u.High, high, dt * (high < u.High ? 7 : 5));
     }
 
     /// <summary>Flies level while the ground goes up and down under it.</summary>

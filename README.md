@@ -10,9 +10,9 @@ Every squad has rifles, a **gunner** (slow, tough, fires without end), a **marks
 
 **Fire is for both sides.** Flamers set bugs and ground alight. So do the **Scorchers**, walking fuel tanks that breathe fire over sandbags and burst when they die: shoot them from far away. Nobody is burnt by their own side.
 
-**They fly, too.** From the first wave on, **lantern moths** come over your sandbags and trenches, circle, dive and sting. Cover does not help against them, but one or two good hits bring them down.
+**They fly, too.** From the first wave on, **lantern moths** come over your sandbags and trenches. Nothing in the hive is faster. They hardly hurt anybody, but they circle, dive and **snatch a trooper**.
 
-**They take prisoners.** Skitters drag badly wounded troopers off to a nest and wrap them in cocoons. Kill the one that drags, shoot the cocoon open or send somebody to cut it open, and the trooper is back. After 45 seconds the nest has fed: it hatches a brood at once, and its young are bigger and tougher from then on, up to four times.
+**They take prisoners.** A moth carries its trooper to a nest and wraps him in a cocoon. Shoot it down on the way, shoot the cocoon open or send somebody to cut it open, and he is back. After 45 seconds the nest has fed: it hatches a brood at once, and its young are bigger and tougher from then on, up to four times.
 
 **Drop zones.** Three rings on the map, Alpha, Bravo and Charlie. Bring at least four troopers, keep the bugs out, and the zone is yours. Then call the dropship (C) and choose one thing: 20 fresh **troops**, **supplies** (salvage, and the wounded get mended) or **Overdrive** (45 seconds of faster fire and no fear for the whole army). It takes about 20 seconds to land, so hold the zone: it does not land among bugs. After a flight it needs a while before the next.
 

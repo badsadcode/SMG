@@ -118,13 +118,15 @@ public sealed partial class Battle
         Face(u, u.Target!.Pos - u.Pos, 0.2f); if (u.Cooldown > 0) return;
         u.Cooldown = gear.Every * (0.82f + rng.NextSingle() * 0.36f); u.Fired = 0; float far = u.Pos.DistanceTo(u.Target.Pos);
         if (u.Role == Role.Flamer) { Vector3 tip = Muzzle(u); Spray(tip, u.Target.Middle + Vector3.Up * 0.2f - tip, gear.Range + 1, Touch, false); return; }
-        bool hit = rng.NextSingle() < gear.Aim - far * 0.011f - (u.Moving > 0.3f ? 0.12f : 0) + (u.Inspired ? 0.12f : 0) || u.Target.Kind is not (Kind.Skitter or Kind.Moth);
+        bool hit = rng.NextSingle() < gear.Aim - far * 0.011f - (u.Moving > 0.3f ? 0.12f : 0) + (u.Inspired ? 0.12f : 0) - (u.Target.Prize != null ? Careful : 0) || u.Target.Kind is not (Kind.Skitter or Kind.Moth);
         Vector3 aim = u.Target.Middle + (hit ? Vector3.Zero : new Vector3(rng.NextSingle() - 0.5f, rng.NextSingle() - 0.3f, rng.NextSingle() - 0.5f) * 2.5f);
         Shots.Add(new Shot(Muzzle(u), aim, false)); if (hit) Hurt(u.Target, gear.Damage, aim - u.Pos);
         if (u.Role == Role.Grenadier && u.Lob <= 0 && far is > 9f and < 26f) { u.Lob = 1; if (Company(u.Target.Pos, 4.5f) >= 4) { u.Lob = 8f + rng.NextSingle() * 3f; Lob(u, u.Target.Pos); } }
     }
 
     /// <summary>Marksmen look for the big ones first, everybody else takes the nearest.</summary>
+    /// <summary>How much worse troopers hit a moth that holds one of theirs: nobody wants to hit him.</summary>
+    const float Careful = 0.45f;
     Unit? Choose(Unit u, Gear gear)
     {
         if (u.Role != Role.Marksman) return Nearest(u.Pos, Eye(u), gear.Range, true);

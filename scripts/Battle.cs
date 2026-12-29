@@ -45,7 +45,7 @@ public sealed class Unit
     public void Leave() { if (Cover != null) Cover.Who = null; Cover = null; }
     /// <summary>Selected: the commander's choice. Possessed: a player is behind its eyes. Roused: a bug that has left its nest.</summary>
     public bool Selected, Possessed, Roused;
-    /// <summary>See Cocoons.cs. Taken: a trooper the bugs have got, neither dead nor of any use. Prize: whom this bug drags. Might: how often this nest, or the nest of this bug, has fed.</summary>
+    /// <summary>See Cocoons.cs. Taken: a trooper the bugs have got, neither dead nor of any use. Prize: whom this moth carries. Might: how often this nest, or the nest of this bug, has fed.</summary>
     public Captive? Taken, Prize; public int Might;
     public bool Alive => Hp > 0 && Taken == null;
     public bool Bug => Kind != Kind.Trooper;
@@ -112,7 +112,7 @@ public sealed partial class Battle
     {
         var (hp, radius, speed) = kind switch
         {
-            Kind.Trooper => (Gear.Of(role).Hp, 0.45f, Gear.Of(role).Speed), Kind.Skitter => (46f, 0.7f, 10.5f), Kind.Brute => (900f, 1.9f, 5.4f), Kind.Slinger => (150f, 0.9f, 6.2f), Kind.Scorcher => (220f, 1.1f, 6.8f), Kind.Moth => (40f, 0.8f, 9.5f), _ => (9000f, 5f, 0f),
+            Kind.Trooper => (Gear.Of(role).Hp, 0.45f, Gear.Of(role).Speed), Kind.Skitter => (46f, 0.7f, 10.5f), Kind.Brute => (900f, 1.9f, 5.4f), Kind.Slinger => (150f, 0.9f, 6.2f), Kind.Scorcher => (220f, 1.1f, 6.8f), Kind.Moth => (40f, 0.8f, 13f), _ => (9000f, 5f, 0f),
         };
         var u = new Unit { Kind = kind, Pos = Ground.Snap(at), Yaw = yaw, Hp = hp, MaxHp = hp, Radius = radius, Speed = speed * (0.92f + rng.NextSingle() * 0.16f), Phase = rng.NextSingle() * 6f, Think = rng.NextSingle() * 0.3f };
         if (u.Bug && kind != Kind.Nest) u.Hp = u.MaxHp = hp * (1 + Wave * 0.09f); // every wave is a little tougher
@@ -125,7 +125,7 @@ public sealed partial class Battle
         if (nests.Count == 0) return;
         bool alarm = nest != null; nest ??= nests[rng.Next(nests.Count)];
         float a = rng.NextSingle() * Mathf.Tau, d = 6f + rng.NextSingle() * 16f;
-        var u = Add(rng.Next(48) switch { < 3 => Kind.Brute, < 6 => Kind.Slinger, < 8 => Kind.Scorcher, > 44 when Wave > 0 => Kind.Moth, _ => Kind.Skitter }, nest.Pos + new Vector3(MathF.Sin(a), 0, MathF.Cos(a)) * d, a); u.Roused = Swarming || alarm; if (u.Kind == Kind.Moth) Rise(u);
+        var u = Add(rng.Next(48) switch { < 3 => Kind.Brute, < 6 => Kind.Slinger, < 8 => Kind.Scorcher, > 43 when Wave > 0 => Kind.Moth, _ => Kind.Skitter }, nest.Pos + new Vector3(MathF.Sin(a), 0, MathF.Cos(a)) * d, a); u.Roused = Swarming || alarm; if (u.Kind == Kind.Moth) Rise(u);
         u.Might = nest.Might; u.Hp = u.MaxHp *= 1 + u.Might * 0.12f; // well fed
     }
 
@@ -172,7 +172,7 @@ public sealed partial class Battle
 
     Vector3 ThinkBug(Unit u, float dt)
     {
-        if (u.Prize is { } prize) return Haul(u, prize);
+        if (u.Prize is { } prize) return Haul(u, prize, dt);
         if (u.Think <= 0)
         {
             u.Think = 0.5f + rng.NextSingle() * 0.3f;
@@ -201,7 +201,7 @@ public sealed partial class Battle
         {
             u.Cooldown = u.Kind == Kind.Brute ? 1.3f : 0.85f;
             float bite = (u.Kind == Kind.Brute ? 48f : 15f) * (t.Possessed ? 0.45f : 1f) * (1 + u.Might * 0.08f); // whoever plays gets time to react
-            if (!Seize(u, t, bite)) Hurt(t, bite, to);
+            Hurt(t, bite, to);
         }
         return Vector3.Zero;
     }

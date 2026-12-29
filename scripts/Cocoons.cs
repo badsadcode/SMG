@@ -4,58 +4,55 @@ using Godot;
 
 namespace SMG;
 
-/// <summary>A trooper who is down but not dead: dragged along by a bug, later wrapped in a cocoon near a nest.</summary>
+/// <summary>A trooper the bugs have got: carried through the air by a moth, later wrapped in a cocoon near a nest.</summary>
 public sealed class Captive
 {
     public Unit Who = null!, Nest = null!; public Unit? Hauler; public Vector3 Home;
     /// <summary>Wrapped: in a cocoon. Left: seconds until the young have eaten him. Shell: what is left of the cocoon. Cut: 0 to 1, how far somebody next to it has opened it.</summary>
-    public bool Wrapped; public float Left, Shell, Hurt, Cut, Age;
-    public Vector3 Middle => Who.Pos + Vector3.Up * (Wrapped ? 1.1f : 0.3f);
+    public bool Wrapped; public float Left, Shell, Hurt, Cut, Age, Drop;
+    public Vector3 Middle => Who.Pos + Vector3.Up * (Wrapped ? 1.1f : 0.3f + Who.High);
 }
 
 /// <summary>
-/// Skitters drag wounded troopers off to the nearest nest and wrap them up. A nest that has fed hatches a brood at once, and all its young are stronger from then on.
-/// Kill the one that drags, or open the cocoon in time, and the trooper is back.
+/// Lantern moths snatch troopers, fly them to the nearest nest and wrap them up. A nest that has fed hatches a brood at once, and all its young are stronger from then on.
+/// Shoot the moth down, or open the cocoon in time, and the trooper is back.
 /// </summary>
 public sealed partial class Battle
 {
-    public const float Digest = 45f, ShellHp = 160f, CutTime = 2.5f; public const int MostCaptives = 4, MostMeals = 4;
-    /// <summary>How likely a deadly bite becomes a kidnapping. Tests set it to 0 or 1.</summary>
-    public float Greed = 0.35f;
-    public readonly List<Captive> Captives = new(); public int Rescued, Eaten; float cryFor;
+    public const float Digest = 45f, ShellHp = 160f, CutTime = 2.5f, Pause = 5f, Grit = 0.7f; public const int MostCaptives = 4, MostMeals = 4;
+    public readonly List<Captive> Captives = new(); public int Snatched, Wrapped, Rescued, Eaten; float cryFor, grabFor;
 
-    /// <summary>This bite would kill him. Take him along instead?</summary>
-    bool Seize(Unit bug, Unit man, float bite)
+    /// <summary>A moth has reached him: up and away, wounded or not. Never a player, and never one right after the other.</summary>
+    bool Seize(Unit bug, Unit man)
     {
-        if (bug.Kind != Kind.Skitter || man.Possessed || man.Jump != null || Captives.Count >= MostCaptives || man.Hp > bite * (man.Trenched || man.Kneel ? 0.5f : 1) || rng.NextSingle() >= Greed || NearestNest(man.Pos) is not { } nest) return false;
-        var home = man.Post; man.Leave(); man.Selected = man.Panic = man.Backing = false; man.March = null; man.Patient = man.Target = man.Threat = null; man.Hp = 1; man.DeadFor = 0; man.Moving = 0; man.Alight = man.Heat = 0;
-        var c = man.Taken = new Captive { Who = man, Nest = nest, Hauler = bug, Home = home }; bug.Prize = c; Captives.Add(c); Fallen.Add(man); Bleeds.Add(new Bleed(man.Middle, Flat(man.Pos - bug.Pos), 1, false, man, false)); Grieve(man);
-        if (cryFor <= 0) { cryFor = 14; Drops.News.Add("They are dragging a trooper away! Kill the one that drags"); }
+        if (man.Possessed || man.Jump != null || Captives.Count >= MostCaptives || grabFor > 0 || NearestNest(man.Pos) is not { } nest) return false;
+        var home = man.Post; grabFor = Pause; man.Leave(); man.Selected = man.Panic = man.Backing = false; man.March = null; man.Patient = man.Target = man.Threat = null; man.DeadFor = 0; man.Moving = 0; man.Alight = man.Heat = 0;
+        var c = man.Taken = new Captive { Who = man, Nest = nest, Hauler = bug, Home = home }; bug.Prize = c; bug.Hp += bug.MaxHp * Grit; Captives.Add(c); Snatched++; Fallen.Add(man); Grieve(man);
+        if (cryFor <= 0) { cryFor = 14; Drops.News.Add("A moth has snatched a trooper! Shoot it down"); }
         return true;
     }
 
     Unit? NearestNest(Vector3 at) { Unit? best = null; float near = float.MaxValue; foreach (var u in Units) if (u.Kind == Kind.Nest && u.Alive && u.Pos.DistanceSquaredTo(at) is var d && d < near) { near = d; best = u; } return best; }
 
-    /// <summary>What a bug with a prize does: home, not very fast. The man slides along behind it.</summary>
-    Vector3 Haul(Unit u, Captive c)
+    /// <summary>What a moth with a prize does: home, slower than without him, and down next to the nest.</summary>
+    Vector3 Haul(Unit u, Captive c, float dt)
     {
-        if (c.Age < 0.9f) return Vector3.Zero; // he has to fall first
-        Vector3 to = Flat(c.Nest.Pos - u.Pos); if (to.Length() > 10.5f) return to.Normalized() * u.Speed * 0.5f;
-        c.Hauler = null; u.Prize = null; c.Wrapped = true; c.Left = Digest; c.Shell = ShellHp; return Vector3.Zero;
+        Vector3 to = Flat(c.Nest.Pos - u.Pos); float d = to.Length(); Vector3 want = d > 10.5f ? to / d * Loaded : Vector3.Zero; Fly(u, want, d < 16 ? 1.6f : Cruise(u), dt);
+        if (d > 10.5f || u.High > 2) return want;
+        c.Hauler = null; u.Prize = null; u.Cooldown = 3; c.Who.High = 0; for (int i = 0; i < 8 && Captives.Exists(o => o != c && o.Wrapped && Flat(o.Who.Pos - c.Who.Pos).Length() < 2.4f); i++) c.Who.Pos = Ground.Snap(c.Nest.Pos + Flat(c.Who.Pos - c.Nest.Pos).Rotated(Vector3.Up, 0.25f)); c.Wrapped = true; Wrapped++; c.Left = Digest; c.Shell = ShellHp; return Vector3.Zero;
     }
 
     void Feed(float dt)
     {
-        cryFor -= dt;
+        cryFor -= dt; grabFor -= dt;
         for (int i = Captives.Count - 1; i >= 0; i--)
         {
             var c = Captives[i]; var man = c.Who; c.Age += dt; c.Hurt = MathF.Max(0, c.Hurt - dt * 4); man.DeadFor = MathF.Min(3, man.DeadFor + dt);
             if (!c.Nest.Alive) { if (c.Wrapped || NearestNest(man.Pos) is not { } other) { Release(c); continue; } c.Nest = other; }
             if (!c.Wrapped)
             {
-                if (c.Hauler is not { Alive: true } bug) { Release(c); continue; }
-                Vector3 off = Flat(man.Pos - bug.Pos); float d = off.Length(); if (c.Age > 0.9f && d > 1.5f) man.Pos = bug.Pos + off / d * 1.5f;
-                if (d > 0.1f && c.Age > 0.9f) man.Yaw = Mathf.LerpAngle(man.Yaw, MathF.Atan2(-off.X, -off.Z), 0.1f); man.Pos = Ground.Snap(man.Pos); continue;
+                if (c.Hauler is not { Alive: true } bug) { c.Drop += dt * 14; man.High -= c.Drop * dt; if (man.High <= 0) Release(c); continue; } // shot down: he falls first
+                man.Pos = bug.Pos; man.High = MathF.Max(0, bug.High - Hang); man.Yaw = Mathf.LerpAngle(man.Yaw, bug.Yaw + 1.2f, 0.15f); continue;
             }
             bool help = false; foreach (var u in grid[CellOf(man.Pos)]) if (!u.Bug && u.Alive && u.Pos.DistanceTo(man.Pos) < 3) { help = true; break; }
             c.Cut = help ? c.Cut + dt / CutTime : MathF.Max(0, c.Cut - dt / CutTime); if (c.Cut >= 1 || c.Shell <= 0) { Release(c); continue; }
@@ -68,7 +65,7 @@ public sealed partial class Battle
     /// <summary>Free again: he gets up, weak, and runs back to where he belongs.</summary>
     void Release(Captive c)
     {
-        Captives.Remove(c); var man = c.Who; if (c.Hauler != null) c.Hauler.Prize = null; man.Taken = null; man.DeadFor = 0; man.Hp = man.MaxHp * 0.4f; man.Nerve = 1; man.Clip = ""; Rescued++; if (c.Wrapped) Splats.Add(man.Pos + Vector3.Up);
+        Captives.Remove(c); var man = c.Who; if (c.Hauler != null) c.Hauler.Prize = null; man.Taken = null; man.DeadFor = 0; man.High = 0; man.Hp = MathF.Max(man.Hp - (c.Drop > 0 ? 20 : 0), man.MaxHp * 0.4f); man.Nerve = 1; man.Clip = ""; Rescued++; if (c.Wrapped) Splats.Add(man.Pos + Vector3.Up);
         man.Pos = Ground.Snap(Paths.Free(man.Pos)); Command(new List<Unit> { man }, Order.Run, c.Home); Drops.News.Add("Trooper rescued");
     }
 

@@ -142,6 +142,7 @@ public partial class BattleView : Node3D
             }
             if (u.Might > 0 && u.Bug && u.Kind != Kind.Nest) basis = basis.Scaled(Vector3.One * (1 + u.Might * 0.06f)); // the well-fed are bigger
             at.Y += u.Air + u.High; if (u.Kind == Kind.Moth && u.Alive) basis *= new Basis(Vector3.Right, u.Cooldown > 0 ? -0.1f : 0.25f); if (u.Air > 0.05f) basis = new Basis(Vector3.Up.Cross(Battle.Flat(u.Fling) + Vector3.Right * 0.01f).Normalized(), u.Air * 1.6f) * basis;
+            if (u.Taken != null) { float swing = battle.Time * 3 + u.Variety * 6; basis *= new Basis(Vector3.Right, -Math.Min(1.1f, u.High * 0.45f) + MathF.Sin(swing) * 0.12f) * new Basis(Vector3.Back, MathF.Cos(swing * 0.7f) * 0.15f); at -= basis.Z * 0.95f; } // held by the feet, head down
             if (man)
             {
                 float size = 0.965f + u.Variety * 0.07f, tone = (0.84f + u.Variety * 7f % 1f * 0.26f) * (u.Charred ? 0.16f : 1), worn = u.Charred ? 0 : u.Alive ? 1 - u.Hp / u.MaxHp : 1;
